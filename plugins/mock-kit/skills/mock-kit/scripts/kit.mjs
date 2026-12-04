@@ -3,7 +3,8 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { DEFAULT_TOKENS, renderThemeCss, themeBlock, tokensFromCss, tokensFromJson } from "./theme.mjs"
+import { darkTokensFromCss, DEFAULT_TOKENS, MOTION_CSS, renderThemeCss, themeBlock, tokensFromCss, tokensFromJson } from "./theme.mjs"
+import { BASE_THEME, loadTheme, readThemes, themePaths, themeProblems, writeBaseTheme } from "./themes.mjs"
 
 const here = dirname(fileURLToPath(import.meta.url))
 export const ASSETS = resolve(here, "../assets/kit")
@@ -19,6 +20,17 @@ const INTERACTION = /(@click|@submit|@input|@change|@keydown|@keyup|v-on:|v-mode
 // Viewport breakpoints (md:flex) follow the browser window, not the device frame: mocks use the
 // frame's container variants (@md:flex) instead.
 const VIEWPORT_BREAKPOINT = /(?<![@\w-])(?:sm|md|lg|xl|2xl):[\w[\]-]+/g
+// Popups, modals and drawers stay inside the frame (absolute, or teleported to [data-mock-layer]):
+// `fixed` or a teleport to body covers the bar and the whole page, so variants, options and
+// screens can no longer be switched and the popup ignores the chosen device.
+const FIXED_CLASS = /(?<![\w:-])(?:[\w@[\]-]+:)*fixed(?![\w-])/
+const BODY_TELEPORT = /<teleport\b[^>]*\bto="body"/i
+// Design rules: colours and motion come from the theme's tokens, so every theme applies to the mock.
+const PALETTE = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose"
+const RAW_COLOUR_CLASS = new RegExp(`^(?:[\\w@[\\]-]+:)*(?:bg|text|border|ring|fill|stroke|from|via|to|outline|divide|shadow|accent|caret|decoration)-(?:(?:${PALETTE})-\\d{2,3}|\\[(?:#|rgb|hsl|oklch)[^\\]]*\\])(?:\\/\\d+)?$`)
+const LITERAL_MOTION_CLASS = /^(?:[\w@[\]-]+:)*(?:duration-\d+|duration-\[[^\]]+\]|ease-\[[^\]]+\]|delay-\d+)$/
+const INLINE_COLOUR = /\bstyle="[^"]*(?:^|[\s;"])(?:color|background(?:-color)?|border-color)\s*:\s*(?:#|rgb|hsl|oklch)/i
+const INLINE_MOTION = /\bstyle="[^"]*(?:transition|animation)[^"]*\d(?:ms|s)\b/i
 
 const TEXT = {
     "pt-PT": {
@@ -107,13 +119,24 @@ function loadTokens(root, { fromCss, fromTokens }) {
     return null
 }
 
-/** Writes _kit/theme.css from a project's CSS or tokens file, filling gaps with the defaults. */
+/** Writes _kit/theme.css from a project's CSS or tokens file, filling gaps with the defaults, and
+ * the same tokens as the "atual" theme (with the project's dark tokens, when its CSS has them). */
 export function writeTheme({ root, dir, fromCss, fromTokens }) {
     const p = paths(root, dir)
     const loaded = loadTokens(root, { fromCss, fromTokens })
     const tokens = { ...DEFAULT_TOKENS, ...(loaded?.tokens ?? {}) }
     writeFileSync(p.theme, renderThemeCss(tokens, loaded?.source))
+    const dark = fromCss ? darkTokensFromCss(readFileSync(resolve(root, fromCss), "utf8")) : {}
+    writeBaseTheme({ root, dir, light: loaded?.tokens ?? {}, dark, source: loaded ? `${fromCss ? "css" : "tokens"}:${loaded.source}` : "default" })
     return loaded?.source ?? "default"
+}
+
+/** Makes a theme the mocks' base (theme.css), so mocks without a theme choice look like it. */
+export function applyTheme({ root, dir, name }) {
+    const p = paths(root, dir)
+    const { light } = loadTheme({ root, dir, name })
+    writeFileSync(p.theme, renderThemeCss({ ...DEFAULT_TOKENS, ...light }, `theme "${name}"`))
+    return buildIndex({ root, dir })
 }
 
 /** Creates the kit. Never overwrites project components, registries or theme.css (unless --from-*). */
@@ -125,7 +148,7 @@ export function init({ root, dir, lang = "pt-PT", fromCss, fromTokens, updateShe
     for (const source of listFiles(ASSETS)) {
         const rel = relative(ASSETS, source)
         const target = join(p.kit, rel)
-        const isShell = rel.startsWith("shell") || rel === "kit.js" || rel === "options.js"
+        const isShell = rel.startsWith("shell") || rel.startsWith("data") || ["kit.js", "options.js", "color.js", "aspects.js"].includes(rel)
         if (existsSync(target) && !(isShell && updateShell)) {
             kept.push(rel)
             continue
@@ -150,22 +173,37 @@ export function init({ root, dir, lang = "pt-PT", fromCss, fromTokens, updateShe
     if (!existsSync(p.mocks)) writeJson(p.mocks, { lang, mocks: [] })
     let theme = "kept"
     if (fromCss || fromTokens || !existsSync(p.theme)) theme = writeTheme({ root, dir, fromCss, fromTokens })
+    // Kits from before themes: the project's theme.css becomes the "atual" theme.
+    if (!readThemes({ root, dir }).themes.some((entry) => entry.name === BASE_THEME)) {
+        writeBaseTheme({ root, dir, light: tokensFromCss(readFileSync(p.theme, "utf8")), source: "theme.css" })
+    }
     buildIndex({ root, dir })
     return { created, kept, removed, theme }
 }
 
-/** The generated <head> block: importmap, Tailwind, Lucide, theme.css and the @theme mapping. */
+/** The generated <head> block: importmap, Tailwind, Lucide, theme.css, every theme's CSS and fonts,
+ * the themes list for the bar, the motion keyframes and the @theme mapping. */
 export function headBlock({ root, dir }) {
     const p = paths(root, dir)
     const versions = readJson(p.versions, readJson(join(ASSETS, "versions.json")))
     const tokens = existsSync(p.theme) ? tokensFromCss(readFileSync(p.theme, "utf8")) : DEFAULT_TOKENS
+    const themes = readThemes({ root, dir }).themes.filter((entry) => existsSync(themePaths(root, dir).file(entry.name)))
+    // Map every token any theme sets, so a theme with tokens the base lacks still reaches Tailwind.
+    const all = { ...DEFAULT_TOKENS }
+    for (const entry of themes) Object.assign(all, loadTheme({ root, dir, name: entry.name }).light)
+    Object.assign(all, tokens)
+    const fonts = [...new Set(themes.flatMap((entry) => entry.fonts ?? []))]
     return [
         HEAD_START,
         `<script type="importmap">${JSON.stringify({ imports: { vue: versions.vue } })}</script>`,
         `<script src="${versions.tailwind}"></script>`,
         `<script src="${versions.lucide}"></script>`,
+        ...fonts.map((url) => `<link rel="stylesheet" href="${escapeHtml(url)}">`),
         `<link rel="stylesheet" href="./_kit/theme.css">`,
-        `<style type="text/tailwindcss">\n${themeBlock(tokens)}\n</style>`,
+        ...themes.map((entry) => `<link rel="stylesheet" href="./_kit/themes/${entry.name}.css">`),
+        `<script type="application/json" id="mock-kit-themes">${scriptJson(themes)}</script>`,
+        `<style>\n${MOTION_CSS}\n</style>`,
+        `<style type="text/tailwindcss">\n${themeBlock(all)}\n</style>`,
         HEAD_END,
     ].join("\n")
 }
@@ -189,14 +227,37 @@ export function parseOptions(text, variants) {
     return options
 }
 
+/** The themes a mock offers: names from themes.json, or "*" for all of them. */
+export function resolveThemes({ root, dir, themes }) {
+    if (!themes?.length) return []
+    const known = readThemes({ root, dir }).themes.map((entry) => entry.name)
+    if (themes.length === 1 && themes[0] === "*") return ["*"]
+    for (const name of themes) if (!known.includes(name)) throw new Error(`Unknown theme "${name}": use ${known.join(", ") || "mock-kit.mjs theme new <name>"}`)
+    return themes
+}
+
 /** Creates <slug>.html from the template and registers it in mocks.json. Decisions are kept in the
- * registry for the record; they are presented in the agent's message, never inside the mock. */
-export function newMock({ root, dir, slug, title, variants = ["A"], options = {}, decisions = [], date = new Date().toISOString().slice(0, 10) }) {
+ * registry for the record; they are presented in the agent's message, never inside the mock.
+ * With themes and no variants given (specimen), the mock is a sample page for comparing themes. */
+export function newMock({ root, dir, slug, title, variants = ["A"], options = {}, decisions = [], themes = [], specimen = false, date = new Date().toISOString().slice(0, 10) }) {
     if (!SLUG.test(slug ?? "")) throw new Error(`Invalid slug "${slug}": use lowercase letters, digits and dashes`)
     const p = paths(root, dir)
     const registry = readJson(p.mocks, { lang: "pt-PT", mocks: [] })
     const file = `${slug}.html`
     if (existsSync(join(p.base, file)) || registry.mocks.some((mock) => mock.file === file)) throw new Error(`Mock ${file} already exists`)
+    const themeList = resolveThemes({ root, dir, themes })
+    if (specimen) {
+        const html = readFileSync(join(TEMPLATES, "specimen.html"), "utf8")
+            .replace("__HEAD__", () => headBlock({ root, dir }))
+            .replaceAll("__LANG__", registry.lang)
+            .replaceAll("__TITLE__", escapeHtml(title))
+            .replace("__THEMES__", () => scriptJson(themeList.length ? themeList : ["*"]))
+        writeFileSync(join(p.base, file), html)
+        registry.mocks.push({ file, title, date, status: "proposta", decisions, variants: ["A"], options: {}, themes: themeList.length ? themeList : ["*"], specimen: true })
+        writeJson(p.mocks, registry)
+        buildIndex({ root, dir })
+        return { file: join(p.base, file) }
+    }
     const t = texts(registry.lang)
     const blocks = variants.map((name) => [
         `            <mock-variant name="${escapeHtml(name)}">`,
@@ -219,8 +280,9 @@ export function newMock({ root, dir, slug, title, variants = ["A"], options = {}
         .replace("__VARIANTS__", () => blocks.join("\n"))
         .replace("__VARIANT_LIST__", () => scriptJson(variants))
         .replace("__OPTIONS__", () => scriptJson(Object.fromEntries(Object.entries(options).map(([variant, ids]) => [variant, ids.map((id) => ({ id, where: title }))]))))
+        .replace("__THEMES__", () => scriptJson(themeList))
     writeFileSync(join(p.base, file), html)
-    registry.mocks.push({ file, title, date, status: "proposta", decisions, variants, options })
+    registry.mocks.push({ file, title, date, status: "proposta", decisions, variants, options, ...(themeList.length ? { themes: themeList } : {}) })
     writeJson(p.mocks, registry)
     buildIndex({ root, dir })
     return { file: join(p.base, file) }
@@ -243,6 +305,25 @@ export function addComponent({ root, dir, name, description = "" }) {
 }
 
 /** Names of the given components that a mock uses: tags (PascalCase or kebab-case) or imports. */
+/** True when markup puts something over the whole page instead of inside the frame. */
+export function escapesFrame(markup) {
+    if (BODY_TELEPORT.test(markup)) return true
+    return [...markup.matchAll(/\bclass="([^"]*)"/g)].some((match) => match[1].split(/\s+/).some((token) => FIXED_CLASS.test(token)))
+}
+
+/** Design rules a mock or component breaks: raw colours and literal motion instead of the theme's
+ * tokens (the mock would ignore the theme), and keyframes with no reduced-motion path. */
+export function designWarnings(markup, file) {
+    const classes = [...markup.matchAll(/\bclass="([^"]*)"/g)].flatMap((match) => match[1].split(/\s+/).filter(Boolean))
+    const out = []
+    const raw = [...new Set(classes.filter((token) => RAW_COLOUR_CLASS.test(token)))]
+    if (raw.length || INLINE_COLOUR.test(markup)) out.push(`raw colours in ${file}: ${raw.length ? raw.slice(0, 6).join(", ") : "style=\"color: ...\""} (use theme tokens: bg-primary, text-muted-foreground, border-border...)`)
+    const motion = [...new Set(classes.filter((token) => LITERAL_MOTION_CLASS.test(token)))]
+    if (motion.length || INLINE_MOTION.test(markup)) out.push(`literal motion in ${file}: ${motion.length ? motion.slice(0, 6).join(", ") : "style=\"transition: ...\""} (use duration-(--motion-normal), ease-out, animate-fade-in...)`)
+    if (/@keyframes\b/.test(markup) && !/prefers-reduced-motion|data-mock-motion/.test(markup)) out.push(`keyframes without reduced motion in ${file} (add a prefers-reduced-motion rule, or use the theme's animate-* classes)`)
+    return out
+}
+
 export function usedComponents(html, names) {
     return names.filter((name) => {
         const tag = new RegExp(`<(${name}|${kebab(name)})[\\s>/]`)
@@ -250,7 +331,10 @@ export function usedComponents(html, names) {
     }).sort()
 }
 
-const choiceLabel = (choice) => [choice.variant, ...choice.options].join(" + ")
+const choiceLabel = (choice) => [choice.variant, ...choice.options].join(" + ") + (choice.theme ? ` · ${choice.theme}${Object.values(choice.picks ?? {}).map((id) => ` + ${id}`).join("")}${choice.mode === "dark" ? " (dark)" : ""}` : "")
+/** The theme shown is a pair, one pick each: characteristics (style) and colours (colors). */
+export const ASPECT_KEYS = ["style", "colors"]
+const PICK_ID = /^(?:theme|style|preset|palette):[a-z0-9][a-z0-9-]*$/
 
 function renderIndexHtml({ registry, components, shotsDir, loose = [] }) {
     const t = texts(registry.lang)
@@ -364,6 +448,11 @@ function analyse({ root, dir }) {
         loose.push({ file, title: title || file })
     }
 
+    const themeReport = themeProblems({ root, dir })
+    problems.push(...themeReport.problems)
+    warnings.push(...themeReport.warnings)
+    const themeNames = new Set(readThemes({ root, dir }).themes.map((entry) => entry.name))
+
     const usedBy = new Map(components.map((entry) => [entry.name, []]))
     for (const mock of registry.mocks) {
         const path = join(p.base, mock.file)
@@ -380,6 +469,12 @@ function analyse({ root, dir }) {
         if (/<mock-state[\s>/]/i.test(body)) problems.push(`mock-state in ${mock.file}: removed, the simulated state is in the bar (Estado)`)
         const viewport = [...new Set([...body.matchAll(/class="([^"]*)"/g)].flatMap((match) => match[1].match(VIEWPORT_BREAKPOINT) ?? []))]
         if (viewport.length) warnings.push(`viewport breakpoints in ${mock.file}: ${viewport.join(", ")} (use the frame's container variants, e.g. @md:)`)
+        if (escapesFrame(body)) warnings.push(`popup outside the frame in ${mock.file}: fixed or teleport to body (keep it in the frame: absolute, or <teleport defer to="[data-mock-layer]">)`)
+        // The <body> tag styles the page around the frame (always white), not the mock.
+        warnings.push(...designWarnings(body.slice(body.indexOf(">") + 1), mock.file))
+        for (const name of mock.themes ?? []) {
+            if (name !== "*" && !themeNames.has(name)) problems.push(`unknown theme "${name}" in ${mock.file} (see _kit/themes.json)`)
+        }
         const next = withHead(html, head)
         if (next !== html) writes.set(path, next)
         for (const name of usedComponents(html, components.map((entry) => entry.name))) usedBy.get(name).push(mock.file)
@@ -389,7 +484,10 @@ function analyse({ root, dir }) {
         const source = join(p.kit, entry.file)
         if (!existsSync(source)) continue
         const others = components.map((other) => other.name).filter((name) => name !== entry.name)
-        for (const name of usedComponents(readFileSync(source, "utf8"), others)) usedBy.get(name).push(entry.file)
+        const code = readFileSync(source, "utf8")
+        if (escapesFrame(code)) warnings.push(`popup outside the frame in ${entry.file}: fixed or teleport to body (keep it in the frame: absolute, or <teleport defer to="[data-mock-layer]">)`)
+        warnings.push(...designWarnings(code, entry.file))
+        for (const name of usedComponents(code, others)) usedBy.get(name).push(entry.file)
     }
     const nextComponents = components.map((entry) => {
         const used = usedBy.get(entry.name) ?? []
@@ -415,16 +513,17 @@ export function buildIndex({ root, dir }) {
     return { problems, warnings, written: [...writes.keys()] }
 }
 
-/** Like index, without writing. ok is false when there are problems or anything to regenerate. */
-export function checkKit({ root, dir }) {
+/** Like index, without writing. ok is false when there are problems or anything to regenerate.
+ * strict turns every warning into a problem. */
+export function checkKit({ root, dir, strict = false }) {
     const { problems, warnings, writes } = analyse({ root, dir })
-    const all = [...problems]
+    const all = [...problems, ...(strict ? warnings : [])]
     for (const path of writes.keys()) {
         const name = relative(join(root, dir), path).replace(/\\/g, "/")
         if (name.endsWith(".html") && name !== "index.html") all.push(`outdated head block in ${name} (run index)`)
         else all.push(`outdated ${name} (run index)`)
     }
-    return { ok: all.length === 0, problems: all, warnings }
+    return { ok: all.length === 0, problems: all, warnings: strict ? [] : warnings }
 }
 
 export function mockEntry({ root, dir, slug }) {
@@ -442,17 +541,26 @@ export function used({ root, dir, slug }) {
     return usedComponents(readFileSync(join(p.base, mock.file), "utf8"), names)
 }
 
-/** The variant and options to implement: the one recorded (from the mock bar or from the chat),
- * or, when nothing was recorded, the first variant with all its options. */
-export function getChoice({ root, dir, slug }) {
-    const mock = mockEntry({ root, dir, slug })
-    if (mock.choice) return { variant: mock.choice.variant, options: [...mock.choice.options], source: mock.choice.source ?? "mock" }
-    const variant = (mock.variants ?? ["A"])[0]
-    return { variant, options: [...(mock.options?.[variant] ?? [])], source: "default" }
+/** The themes a registered mock offers, "*" expanded. Empty: only the project's theme. */
+function mockThemes({ root, dir }, mock) {
+    const themes = mock.themes ?? []
+    return themes.includes("*") ? readThemes({ root, dir }).themes.map((entry) => entry.name) : themes
 }
 
-/** Records the chosen variant and options. source: "mock" (the bar) or "chat" (the user said it). */
-export function setChoice({ root, dir, slug, variant, options = [], source = "mock" }) {
+/** The variant, options and theme to implement: the one recorded (from the mock bar or from the chat),
+ * or, when nothing was recorded, the first variant with all its options and the first theme. */
+export function getChoice({ root, dir, slug }) {
+    const mock = mockEntry({ root, dir, slug })
+    const themes = mockThemes({ root, dir }, mock)
+    const theme = (choice) => (themes.length ? { theme: choice?.theme ?? themes[0], mode: choice?.mode ?? "light", ...(Object.keys(choice?.picks ?? {}).length ? { picks: { ...choice.picks } } : {}) } : {})
+    if (mock.choice) return { variant: mock.choice.variant, options: [...mock.choice.options], ...theme(mock.choice), source: mock.choice.source ?? "mock" }
+    const variant = (mock.variants ?? ["A"])[0]
+    return { variant, options: [...(mock.options?.[variant] ?? [])], ...theme(null), source: "default" }
+}
+
+/** Records the chosen variant, options, theme and aspect picks over it (picks: { style: "style:x",
+ * colors: "palette:y" }, one of each). source: "mock" (the bar) or "chat" (the user said it). */
+export function setChoice({ root, dir, slug, variant, options = [], theme, mode, picks = {}, source = "mock" }) {
     const p = paths(root, dir)
     const registry = readJson(p.mocks, { lang: "pt-PT", mocks: [] })
     const mock = registry.mocks.find((entry) => entry.file === `${slug}.html`)
@@ -463,7 +571,19 @@ export function setChoice({ root, dir, slug, variant, options = [], source = "mo
     for (const option of options) {
         if (known && !known.includes(option)) throw new Error(`Unknown option "${option}" for variant ${variant}: use ${known.join(", ") || "none"}`)
     }
-    mock.choice = source === "mock" ? { variant, options: [...options] } : { variant, options: [...options], source }
+    const themes = mockThemes({ root, dir }, mock)
+    if (theme !== undefined && theme !== null && !themes.includes(theme)) throw new Error(`Unknown theme "${theme}" for ${mock.file}: use ${themes.join(", ") || "none (add themes to the mock)"}`)
+    if (mode !== undefined && mode !== null && !["light", "dark"].includes(mode)) throw new Error(`Invalid mode "${mode}": use light or dark`)
+    if (picks === null || typeof picks !== "object" || Array.isArray(picks)) throw new Error("Invalid picks")
+    const chosen = {}
+    for (const [key, id] of Object.entries(picks)) {
+        if (!ASPECT_KEYS.includes(key)) throw new Error(`Unknown aspect "${key}": use ${ASPECT_KEYS.join(", ")}`)
+        if (id === null || id === undefined || id === "") continue
+        if (typeof id !== "string" || !PICK_ID.test(id)) throw new Error(`Invalid ${key} pick "${id}": use theme:<name>, style:<id>, preset:<id> or palette:<id>`)
+        chosen[key] = id
+    }
+    const themePart = theme ? { theme, mode: mode ?? "light", ...(Object.keys(chosen).length ? { picks: chosen } : {}) } : {}
+    mock.choice = source === "mock" ? { variant, options: [...options], ...themePart } : { variant, options: [...options], ...themePart, source }
     writeJson(p.mocks, registry)
     return getChoice({ root, dir, slug })
 }

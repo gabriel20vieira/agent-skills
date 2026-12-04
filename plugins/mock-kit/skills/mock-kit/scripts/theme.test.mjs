@@ -1,7 +1,7 @@
 // node --test plugins/mock-kit/skills/mock-kit/scripts/theme.test.mjs
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { DEFAULT_TOKENS, renderThemeCss, themeBlock, tokensFromCss, tokensFromJson } from "./theme.mjs"
+import { DEFAULT_TOKENS, darkTokensFromCss, parseThemeFile, renderThemeCss, renderThemeFile, themeBlock, tokensFromCss, tokensFromJson } from "./theme.mjs"
 
 const css = `
 /* comment with :root { --nope: 1 } */
@@ -58,17 +58,33 @@ test("tokensFromJson flattens nested design tokens and $value leaves", () => {
     })
 })
 
-test("themeBlock maps colours, the shadcn radius scale and namespaced tokens", () => {
+test("themeBlock maps colours to the tokens, the shadcn radius scale and namespaced tokens", () => {
     const block = themeBlock(tokensFromCss(css))
-    assert.ok(block.startsWith("@theme inline {\n"))
-    assert.match(block, /--color-background: oklch\(1 0 0\);/)
-    assert.match(block, /--color-primary: #2563eb;/)
-    assert.match(block, /--color-muted: hsl\(222\.2 84% 4\.9%\);/)
-    assert.match(block, /--color-brand: var\(--primary\);/)
-    assert.match(block, /--radius-lg: var\(--radius\);/)
-    assert.match(block, /--radius-sm: calc\(var\(--radius\) - 4px\);/)
-    assert.match(block, /--font-sans: "Inter", sans-serif;/)
+    const inline = block.slice(block.indexOf("@theme inline {"), block.indexOf("}\n@theme {"))
+    const plain = block.slice(block.indexOf("@theme {"))
+    assert.match(block, /^@custom-variant dark/)
+    // Colours point at the token, so a theme scoped to the frame changes them.
+    assert.match(inline, /--color-background: var\(--background\);/)
+    assert.match(inline, /--color-primary: var\(--primary\);/)
+    assert.match(inline, /--color-muted: hsl\(var\(--muted\)\);/)
+    assert.match(plain, /--color-brand: var\(--primary\);/)
+    assert.match(inline, /--radius-lg: var\(--radius\);/)
+    assert.match(inline, /--radius-sm: calc\(var\(--radius\) - 4px\);/)
+    // Namespaced tokens go in a plain @theme: utilities read the variable at the element.
+    assert.match(plain, /--font-sans: "Inter", sans-serif;/)
+    assert.match(plain, /--animate-fade-in: mk-fade-in var\(--motion-normal\) var\(--ease-out\) both;/)
     assert.doesNotMatch(block, /--color-radius/)
+})
+
+test("theme files keep light and dark tokens scoped to the frame", () => {
+    const css = renderThemeFile("oceano", { light: { primary: "#0ea5e9" }, dark: { primary: "#38bdf8" } }, "Oceano")
+    assert.match(css, /\[data-mock-theme="oceano"\] \{\n {4}--primary: #0ea5e9;/)
+    assert.match(css, /\[data-mock-theme="oceano"\]\.dark \{\n {4}--primary: #38bdf8;/)
+    assert.deepEqual(parseThemeFile(css), { light: { primary: "#0ea5e9" }, dark: { primary: "#38bdf8" } })
+})
+
+test("darkTokensFromCss reads .dark blocks only", () => {
+    assert.deepEqual(darkTokensFromCss(css), { background: "oklch(0.1 0 0)" })
 })
 
 test("themeBlock never writes a token that points at itself", () => {

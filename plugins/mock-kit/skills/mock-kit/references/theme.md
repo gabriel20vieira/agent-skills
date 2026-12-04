@@ -1,7 +1,8 @@
-# Theme
+# The project's theme
 
-Mocks are always white and light, and look like the project: its colours, font and radii, or
-the closest match.
+Mocks look like the project: its colours, fonts and radii, or the closest match. The project's
+theme becomes the theme `atual`, the base of every mock. The page and the bar are always white;
+the frame follows the theme. To try other looks, see `references/themes.md`.
 
 ## Web projects
 
@@ -14,7 +15,8 @@ node mock-kit.mjs init --from-css app/assets/css/main.css
 node mock-kit.mjs theme --from-css app/assets/css/main.css    # later, after the theme changes
 ```
 
-Only light tokens are read: `.dark` blocks and media queries are skipped. shadcn-style names
+Light tokens come from `:root` (or `@theme`), dark ones from a `.dark` block when there is one
+(then `atual` gets Claro/Escuro in the bar); media queries are skipped. shadcn-style names
 (`--primary`, `--muted-foreground`, `--radius`) become Tailwind classes (`bg-primary`,
 `text-muted-foreground`, `rounded-lg`). Tokens missing from the project are filled with
 neutral defaults, so the shell and the templates always have what they use.
@@ -49,8 +51,10 @@ component template use them.
 
 ## Fonts
 
-If the project uses a web font, add its `<link>` or `@import` at the top of
-`_kit/theme.css` after `theme` writes it, and set `font-sans`. Otherwise system fonts are used.
+Set `font-sans` (and `font-heading` when titles use another face). Google Fonts families are
+loaded by every mock's head block from the theme's font list; other web fonts need their
+`<link>` or `@import` at the top of `_kit/theme.css` after `theme` writes it. Otherwise system
+fonts are used.
 
 ## No theme
 

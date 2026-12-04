@@ -1,6 +1,6 @@
 ---
 name: mock-kit
-description: Use before implementing a large feature, a new screen or flow, or a UI change with choices to make - present a short summary with numbered decisions and an interactive mock (one HTML file, Vue 3 + Tailwind by CDN, no build), always white and styled like the project's own theme, reusing and growing the project's mock component library, verified in the browser and shown to the user with screenshots before any app code is written. Also use to update, approve or clean up existing mocks.
+description: Use before implementing a large feature, a new screen or flow, or a UI change with choices to make - present a short summary with numbered decisions and an interactive mock (one HTML file, Vue 3 + Tailwind by CDN, no build), always white and styled like the project's own theme, reusing and growing the project's mock component library, verified in the browser and shown to the user with screenshots before any app code is written. Also use to try or create themes (characteristics and colours, dark mode, motion, layout) over the mocks, and to update, approve or clean up existing mocks.
 ---
 
 # Mock kit
@@ -17,7 +17,8 @@ MOCK="${CLAUDE_PLUGIN_ROOT}/skills/mock-kit/scripts/mock-kit.mjs"
 Every mock is one HTML file in the project's mocks folder (`docs/mocks/` unless `--dir` says
 otherwise), with Vue 3, Tailwind v4 and Lucide icons by CDN, opened through a local server. It
 reuses the project's component library in `_kit/components/` and the shell in `_kit/shell/`.
-Versions live in `_kit/versions.json`; the theme in `_kit/theme.css`.
+Versions live in `_kit/versions.json`; the project's theme in `_kit/theme.css`, other themes in
+`_kit/themes/`.
 
 ## Flow
 
@@ -26,8 +27,8 @@ Versions live in `_kit/versions.json`; the theme in `_kit/theme.css`.
    your message, never inside the mock.
 2. **Kit.** If the mocks folder has no `_kit/`, run `node "$MOCK" init`. When the project has a
    theme, use it (`references/theme.md`): web CSS with `--from-css <file>`, an app's theme as a
-   tokens JSON with `--from-tokens <file>`. Mocks are always white and light; colours, fonts and
-   radii come from the theme. After a plugin update, `init --update-shell` refreshes `kit.js` and
+   tokens JSON with `--from-tokens <file>`. The page and the bar are always white; the frame
+   takes colours, fonts, radii and motion from the theme. After a plugin update, `init --update-shell` refreshes `kit.js` and
    the shell (and removes shell files no longer shipped); components and versions stay.
 3. **Reuse before writing.** Read `_kit/components.json`. Use what exists. Anything new that
    another mock could use (a list with actions, a stepped form, a status card, the project's
@@ -48,7 +49,10 @@ Versions live in `_kit/versions.json`; the theme in `_kit/theme.css`.
    - layout and responsive behaviour planned for each screen: the bar always offers desktop,
      tablet and mobile and the mock must be right on all three. The frame is a container, so
      use container variants (`@md:`, `@3xl:`, `@5xl:`), never viewport ones (`md:`), which
-     follow the browser window instead of the chosen device (`references/layout.md`).
+     follow the browser window instead of the chosen device (`references/layout.md`);
+   - themes, when the look is part of the question (`references/themes.md`): `--themes
+     "atual,oceano"` (or `"*"`) shows every variant in each theme. Write the mock with token
+     classes only (`references/tokens.md`) or switching theme changes nothing.
 5. **Index.** `node "$MOCK" index` (head blocks, `index.html`, which mock uses which component),
    then `node "$MOCK" check`.
 6. **Verify in the browser.** Serve the folder: add the entry `serve` prints to
@@ -59,7 +63,8 @@ Versions live in `_kit/versions.json`; the theme in `_kit/theme.css`.
    and mobile, every variant and option. Fix and repeat until it passes.
 7. **Screenshots.** `node "$MOCK" shots <slug>` writes desktop, tablet and mobile shots of
    every variant to `_shots/`, with each variant's default options. For a specific
-   combination: `shots <slug> --variants B --options "Y,Z"` (`--options ""` for none). Look at
+   combination: `shots <slug> --variants B --options "Y,Z"` (`--options ""` for none); with
+   themes: `--themes "atual,oceano"`, `--mode dark`, or a pair with `--style` and `--colors`. Look at
    them, then show them to the user with the summary and the link: send the PNG files
    (SendUserFile when available) or show them inline. Always include screenshots when
    presenting a mock.
@@ -78,23 +83,45 @@ ones (implementada and arquivada; `/#implementadas` opens it).
 The user can say in the chat which variant and options to build ("B with Y"). Record it:
 `node "$MOCK" choice <slug> --variant B --options "Y"` (`--options ""` for none).
 
+With themes, the choice also says which: `choice <slug> --theme oceano --mode dark`, or a pair
+with `--style style:editorial --colors palette:fintech`.
+
 When they do not say it, the choice is what is selected in the mock: the bar records every
-change of variant or option in `mocks.json` while the page is served. Read it with
+change of variant, option or theme in `mocks.json` while the page is served. Read it with
 `node "$MOCK" choice <slug>` (`{"variant":"B","options":["Y"],"source":"mock"}`; `"default"`
 when nothing was ever selected: the first variant with its options). Before implementing, say
 it in the chat, for example: "Vou implementar o que está selecionado na mock: variante B com
 Y. Se preferires outra combinação, diz-me." Then build exactly that combination.
 
+## Themes
+
+A theme is a pair: characteristics (fonts, corners, shadows, motion, layout) and colours. Themes
+are independent of variants. In the bar the user steps through characteristics and colours
+separately, picks whole themes (the project's and 42 presets), switches dark mode and reduced
+motion, and tunes the theme in "Afinar" (colours in OKLCH with contrast, typography, shape,
+motion, layout) and saves it. To only compare looks, make a specimen: `new <slug> --title "..."
+--themes "*"`. Commands, sources and the choice: `references/themes.md`; choosing a look:
+`references/design-brief.md`; colour, type and motion rules: `references/color.md`,
+`references/typography.md`, `references/motion.md`. To hand a theme to the app:
+`theme export <name>`.
+
 ## Rules
 
 - Never `alert()`, `confirm()` or `prompt()`: use `<mock-modal>` and `toast()`.
+- Popups, modals, drawers, sheets and menus stay inside the frame, never over the whole page,
+  so the bar stays usable while one is open: switch variant, option or screen and see the
+  popup in each. `<mock-modal>` and `toast()` already do it. For your own: `absolute` inside
+  the frame, or `<teleport defer to="[data-mock-layer]">` (the frame's layer); never `fixed`
+  or `<teleport to="body">` (`check` warns).
 - A mock is for deciding, not production code. When implementing, rewrite in the project's
   conventions; never copy mock code into the app.
 - Mock texts in the project's language (`mocks.json` `lang`).
-- Components follow the project's theme: use the token classes (`bg-primary`,
-  `text-muted-foreground`, `border-border`, `rounded-lg`, `font-sans`), and read the project's
-  UI guide (for example `docs/ui/`) when there is one.
-- Page and frame are always white. Never add a dark mode to a mock.
+- Components follow the theme: use the token classes (`bg-primary`, `text-muted-foreground`,
+  `border-border`, `rounded-lg`, `font-heading`, `duration-(--motion-fast)`, `animate-fade-in`),
+  never raw colours or literal durations (`check` warns; `check --strict` fails), and read the
+  project's UI guide (for example `docs/ui/`) when there is one.
+- The page and the bar are always white. Dark mode exists only through themes, in the frame;
+  never write a dark mode into a mock by hand.
 - No decision list inside the mock: what the mock decides is written in your message.
 - The simulated state is in the bar ("Estado", next to the screens: a JSON tree with search
   and collapsible objects and arrays); never add a state panel

@@ -24,6 +24,8 @@ import { createMock } from "./_kit/kit.js"
 createMock({
     variants: __VARIANT_LIST__,
     options: __OPTIONS__,
+    // Themes to compare over every variant (names from _kit/themes.json, or "*" for all); [] = the project's theme.
+    themes: __THEMES__,
     components: {},
     state: () => ({
         clicks: 0,

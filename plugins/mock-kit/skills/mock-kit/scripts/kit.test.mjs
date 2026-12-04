@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, test } from "node:test"
-import { addComponent, buildIndex, checkKit, getChoice, HEAD_END, HEAD_START, init, newMock, parseOptions, renderIndex, setChoice, setStatus, usedComponents } from "./kit.mjs"
+import { addComponent, buildIndex, checkKit, designWarnings, getChoice, HEAD_END, HEAD_START, init, newMock, parseOptions, renderIndex, setChoice, setStatus, usedComponents } from "./kit.mjs"
 
 const base = mkdtempSync(join(tmpdir(), "mock-kit-"))
 after(() => rmSync(base, { recursive: true, force: true }))
@@ -184,6 +184,20 @@ test("getChoice falls back to the first variant with its options; setChoice reco
     assert.throws(() => setChoice({ root, dir, slug: "nope", variant: "A", options: [] }), /not found/)
 })
 
+test("setChoice records characteristics and colours picked over the theme, independent of it", () => {
+    const root = project()
+    init({ root, dir })
+    newMock({ root, dir, slug: "look", title: "Look", variants: ["A"], themes: ["atual"] })
+    setChoice({ root, dir, slug: "look", variant: "A", theme: "atual", mode: "light", picks: { style: "style:editorial", colors: "preset:ocean-breeze" } })
+    assert.deepEqual(json(root, "mocks.json").mocks[0].choice, { variant: "A", options: [], theme: "atual", mode: "light", picks: { style: "style:editorial", colors: "preset:ocean-breeze" } })
+    assert.deepEqual(getChoice({ root, dir, slug: "look" }).picks, { style: "style:editorial", colors: "preset:ocean-breeze" })
+    assert.match(renderIndex({ root, dir }), /atual \+ style:editorial \+ preset:ocean-breeze/)
+    setChoice({ root, dir, slug: "look", variant: "A", theme: "atual" })
+    assert.equal(getChoice({ root, dir, slug: "look" }).picks, undefined)
+    assert.throws(() => setChoice({ root, dir, slug: "look", variant: "A", theme: "atual", picks: { colors: "red" } }), /Invalid colors pick "red"/)
+    assert.throws(() => setChoice({ root, dir, slug: "look", variant: "A", theme: "atual", picks: { sound: "preset:x" } }), /Unknown aspect "sound"/)
+})
+
 test("renderIndex lists every mock, registered or not, with its choice", () => {
     const root = project()
     init({ root, dir })
@@ -206,6 +220,21 @@ test("check refuses <mock-state> and warns about viewport breakpoints in a mock"
     const result = checkKit({ root, dir })
     assert.ok(result.problems.some((line) => /mock-state in flow\.html/.test(line)), result.problems.join("\n"))
     assert.ok(result.warnings.some((line) => /viewport breakpoints in flow\.html: md:grid-cols-2$/.test(line.replace(/ \(.*$/, ""))), result.warnings.join("\n"))
+})
+
+test("check warns about a popup that leaves the frame (fixed or teleport to body)", () => {
+    const root = project()
+    init({ root, dir })
+    newMock({ root, dir, slug: "pop", title: "Pop" })
+    assert.deepEqual(checkKit({ root, dir }).warnings, [])
+    const path = join(root, dir, "pop.html")
+    const clean = readFileSync(path, "utf8")
+    writeFileSync(path, clean.replace("<mock-frame>", "<mock-frame>\n<div class=\"absolute inset-0 @md:static\"><span class=\"text-fixed-ish\"></span></div>"))
+    assert.deepEqual(checkKit({ root, dir }).warnings, [])
+    for (const popup of ["<div class=\"fixed inset-0\"></div>", "<div class=\"@md:fixed\"></div>", "<teleport to=\"body\"><div></div></teleport>"]) {
+        writeFileSync(path, clean.replace("<mock-frame>", `<mock-frame>\n${popup}`))
+        assert.ok(checkKit({ root, dir }).warnings.some((line) => line.startsWith("popup outside the frame in pop.html")), popup)
+    }
 })
 
 test("check warns about an option without where (the user cannot find where it acts)", () => {
@@ -247,4 +276,41 @@ test("the index has two tabs: Propostas (the active ones) and Implementadas", ()
     assert.match(html, /Propostas <span[^>]*>2<\/span>/)
     assert.match(html, /Implementadas <span[^>]*>2<\/span>/)
     assert.match(html, /<section[^>]*data-tab="implementadas"[^>]*hidden/, "Implementadas is not shown until its tab is chosen")
+})
+
+test("new with --themes \"*\" writes a specimen that uses theme tokens only, and check --strict passes it", () => {
+    const root = project()
+    init({ root, dir })
+    newMock({ root, dir, slug: "amostra", title: "Amostra", themes: ["*"], specimen: true })
+    const entry = json(root, "mocks.json").mocks.find((mock) => mock.file === "amostra.html")
+    assert.deepEqual(entry.themes, ["*"])
+    assert.equal(entry.specimen, true)
+    const html = read(root, "amostra.html")
+    assert.doesNotMatch(html, /__THEMES__/)
+    // The <body> tag styles the white page around the frame; everything inside uses tokens.
+    const inside = html.slice(html.indexOf("<body"))
+    assert.deepEqual(designWarnings(inside.slice(inside.indexOf(">") + 1), "amostra.html"), [])
+    buildIndex({ root, dir })
+    const strict = checkKit({ root, dir, strict: true })
+    assert.ok(strict.ok, strict.problems.join("\n"))
+    assert.throws(() => newMock({ root, dir, slug: "outra", title: "Outra", themes: ["nope"] }), /Unknown theme "nope"/)
+})
+
+test("designWarnings flags raw colours, literal motion and keyframes without reduced motion; strict makes them problems", () => {
+    assert.deepEqual(designWarnings(`<div class="bg-primary text-muted-foreground duration-(--motion-fast) ease-out"></div>`, "a.html"), [])
+    const out = designWarnings(`<div class="bg-blue-500 text-[#333] duration-300" style="transition: 200ms"></div><style>@keyframes spin {}</style>`, "b.html")
+    assert.equal(out.length, 3)
+    assert.match(out[0], /^raw colours in b\.html: bg-blue-500, text-\[#333\]/)
+    assert.match(out[1], /^literal motion in b\.html: duration-300/)
+    assert.match(out[2], /^keyframes without reduced motion in b\.html/)
+    const root = project()
+    init({ root, dir })
+    newMock({ root, dir, slug: "cores", title: "Cores" })
+    const file = join(root, dir, "cores.html")
+    writeFileSync(file, readFileSync(file, "utf8").replace("<mock-frame", `<button class="bg-red-500" @click="mock.toast('x')">x</button><mock-frame`))
+    buildIndex({ root, dir })
+    assert.ok(checkKit({ root, dir }).ok)
+    const strict = checkKit({ root, dir, strict: true })
+    assert.equal(strict.ok, false)
+    assert.ok(strict.problems.some((line) => line.startsWith("raw colours in cores.html")), strict.problems.join("\n"))
 })

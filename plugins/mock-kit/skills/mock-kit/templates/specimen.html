@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ · Mock</title>
+__HEAD__
+<style>[v-cloak] { display: none; }</style>
+</head>
+<body class="bg-white text-slate-900 antialiased">
+<div id="app" v-cloak>
+    <mock-bar title="__TITLE__"></mock-bar>
+    <main class="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
+        <mock-frame>
+            <div class="flex min-h-[inherit] flex-col" :class="mock.layout.nav === 'top' ? '' : '@3xl:flex-row'">
+                <!-- Navigation: side or top, from the theme's layout. -->
+                <nav class="flex shrink-0 gap-1 border-b border-border bg-card p-3 text-card-foreground"
+                    :class="mock.layout.nav === 'top' ? 'flex-row items-center' : 'flex-row items-center @3xl:w-56 @3xl:flex-col @3xl:items-stretch @3xl:border-b-0 @3xl:border-r'">
+                    <div class="mr-4 flex items-center gap-2 px-2 py-1 font-heading text-base font-semibold" :class="mock.layout.nav === 'top' ? '' : '@3xl:mb-4 @3xl:mr-0'">
+                        <span class="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground"><mock-icon name="sparkles" :size="14"></mock-icon></span>
+                        {{ t.brand }}
+                    </div>
+                    <button v-for="(item, i) in t.nav" :key="item.label" type="button"
+                        class="flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors duration-(--motion-fast) ease-out"
+                        :class="[state.page === i ? 'bg-accent text-accent-foreground font-medium' : 'text-muted-foreground hover:bg-muted hover:text-foreground', i > 1 ? 'hidden @md:flex' : '']"
+                        @click="state.page = i">
+                        <mock-icon :name="item.icon" :size="16"></mock-icon>{{ item.label }}
+                    </button>
+                </nav>
+
+                <div class="min-w-0 flex-1 p-4 @md:p-8">
+                    <div class="mx-auto flex flex-col gap-8"
+                        :class="[mock.layout.content === 'narrow' ? 'max-w-3xl' : mock.layout.content === 'wide' ? 'max-w-6xl' : 'max-w-none', mock.layout.align === 'center' ? 'items-center text-center' : '']">
+
+                        <header class="flex w-full flex-col gap-3 @md:flex-row @md:items-end @md:justify-between" :class="mock.layout.align === 'center' ? '@md:flex-col @md:items-center' : ''">
+                            <div>
+                                <p class="text-sm text-muted-foreground">{{ t.eyebrow }}</p>
+                                <h1 class="font-heading text-3xl font-bold tracking-tight">{{ t.title }}</h1>
+                            </div>
+                            <div class="flex flex-wrap gap-2" :class="mock.layout.align === 'center' ? 'justify-center' : ''">
+                                <button type="button" class="rounded-md border border-border bg-background px-4 py-2 text-sm transition-colors duration-(--motion-fast) ease-out hover:bg-muted" @click="state.modal = true">{{ t.open }}</button>
+                                <button type="button" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition-opacity duration-(--motion-fast) ease-out hover:opacity-90" @click="toast(t.created, 'success')">{{ t.create }}</button>
+                            </div>
+                        </header>
+
+                        <!-- KPI cards. -->
+                        <section class="grid w-full grid-cols-1 gap-4 @md:grid-cols-2 @5xl:grid-cols-4">
+                            <div v-for="(kpi, i) in t.kpis" :key="kpi.label" class="animate-slide-up rounded-(--radius) border border-border bg-card p-5 text-left text-card-foreground shadow-sm">
+                                <p class="text-sm text-muted-foreground">{{ kpi.label }}</p>
+                                <p class="mt-1 font-heading text-2xl font-semibold tabular-nums">{{ kpi.value }}</p>
+                                <p class="mt-2 text-xs font-medium" :class="kpi.up ? 'text-success' : 'text-destructive'">{{ kpi.delta }}</p>
+                            </div>
+                        </section>
+
+                        <!-- Buttons and badges in every tone. -->
+                        <section class="flex w-full flex-col gap-3 rounded-(--radius) border border-border bg-card p-5 text-left text-card-foreground shadow-sm">
+                            <h2 class="font-heading text-lg font-semibold">{{ t.buttons }}</h2>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity duration-(--motion-fast) ease-out hover:opacity-90">{{ t.tones.primary }}</button>
+                                <button type="button" class="rounded-md bg-secondary px-4 py-2 text-sm font-medium text-secondary-foreground transition-opacity duration-(--motion-fast) ease-out hover:opacity-90">{{ t.tones.secondary }}</button>
+                                <button type="button" class="rounded-md border border-border px-4 py-2 text-sm transition-colors duration-(--motion-fast) ease-out hover:bg-muted">{{ t.tones.outline }}</button>
+                                <button type="button" class="rounded-md px-4 py-2 text-sm transition-colors duration-(--motion-fast) ease-out hover:bg-accent hover:text-accent-foreground">{{ t.tones.ghost }}</button>
+                                <button type="button" class="rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground transition-opacity duration-(--motion-fast) ease-out hover:opacity-90" @click="state.modal = true">{{ t.tones.destructive }}</button>
+                                <button type="button" disabled class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground opacity-50">{{ t.tones.disabled }}</button>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <span class="rounded-full bg-primary px-2.5 py-0.5 text-xs font-medium text-primary-foreground">{{ t.tones.primary }}</span>
+                                <span class="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">{{ t.tones.secondary }}</span>
+                                <span class="rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-medium text-success">{{ t.status.ok }}</span>
+                                <span class="rounded-full bg-warning/15 px-2.5 py-0.5 text-xs font-medium text-warning">{{ t.status.wait }}</span>
+                                <span class="rounded-full bg-destructive/15 px-2.5 py-0.5 text-xs font-medium text-destructive">{{ t.status.fail }}</span>
+                            </div>
+                        </section>
+
+                        <div class="grid w-full grid-cols-1 gap-6 text-left @5xl:grid-cols-2">
+                            <!-- Form with validation. -->
+                            <form class="flex flex-col gap-4 rounded-(--radius) border border-border bg-card p-5 text-card-foreground shadow-sm" @submit.prevent="submit">
+                                <h2 class="font-heading text-lg font-semibold">{{ t.form }}</h2>
+                                <label class="flex flex-col gap-1.5 text-sm">
+                                    <span class="font-medium">{{ t.name }}</span>
+                                    <input v-model="state.name" type="text" class="rounded-md border bg-background px-3 py-2 outline-none transition-shadow duration-(--motion-fast) ease-out focus:ring-2 focus:ring-ring"
+                                        :class="state.error ? 'border-destructive' : 'border-input'" :placeholder="t.namePh">
+                                    <span v-if="state.error" class="text-xs text-destructive">{{ t.nameError }}</span>
+                                </label>
+                                <label class="flex flex-col gap-1.5 text-sm">
+                                    <span class="font-medium">{{ t.plan }}</span>
+                                    <select v-model="state.plan" class="rounded-md border border-input bg-background px-3 py-2 outline-none focus:ring-2 focus:ring-ring">
+                                        <option v-for="plan in t.plans" :key="plan" :value="plan">{{ plan }}</option>
+                                    </select>
+                                </label>
+                                <label class="flex items-center gap-2 text-sm">
+                                    <input v-model="state.agree" type="checkbox" class="size-4 accent-primary">{{ t.agree }}
+                                </label>
+                                <div class="flex justify-end gap-2">
+                                    <button type="button" class="rounded-md border border-border px-4 py-2 text-sm transition-colors duration-(--motion-fast) ease-out hover:bg-muted" @click="state.name = ''; state.error = false">{{ t.clear }}</button>
+                                    <button type="submit" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity duration-(--motion-fast) ease-out hover:opacity-90">{{ t.save }}</button>
+                                </div>
+                            </form>
+
+                            <!-- Chart with chart-1..5. -->
+                            <section class="flex flex-col gap-4 rounded-(--radius) border border-border bg-card p-5 text-card-foreground shadow-sm">
+                                <h2 class="font-heading text-lg font-semibold">{{ t.chart }}</h2>
+                                <div class="flex h-40 items-end gap-3">
+                                    <div v-for="(bar, i) in bars" :key="i" class="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                                        <div class="flex min-h-0 w-full flex-1 flex-col justify-end"><div class="w-full animate-slide-up rounded-t-md" :class="'bg-chart-' + (i % 5 + 1)" :style="{ height: bar + '%' }"></div></div>
+                                        <span class="text-xs text-muted-foreground">{{ t.months[i] }}</span>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap gap-3 text-xs text-muted-foreground">
+                                    <span v-for="n in 5" :key="n" class="flex items-center gap-1"><span class="size-2.5 rounded-full" :class="'bg-chart-' + n"></span>{{ t.series }} {{ n }}</span>
+                                </div>
+                            </section>
+                        </div>
+
+                        <!-- Table on desktop, list on mobile. -->
+                        <section class="w-full rounded-(--radius) border border-border bg-card text-left text-card-foreground shadow-sm">
+                            <div class="flex items-center justify-between border-b border-border p-5">
+                                <h2 class="font-heading text-lg font-semibold">{{ t.table }}</h2>
+                                <button type="button" class="text-sm text-primary hover:underline" @click="state.rows = state.rows.length ? [] : rows()">{{ state.rows.length ? t.empty : t.fill }}</button>
+                            </div>
+                            <div v-if="!state.rows.length" class="flex animate-fade-in flex-col items-center gap-3 p-10 text-center">
+                                <span class="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground"><mock-icon name="inbox" :size="22"></mock-icon></span>
+                                <p class="font-medium">{{ t.emptyTitle }}</p>
+                                <p class="max-w-sm text-sm text-muted-foreground">{{ t.emptyText }}</p>
+                                <button type="button" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground" @click="state.rows = rows()">{{ t.fill }}</button>
+                            </div>
+                            <template v-else>
+                                <table class="hidden w-full text-sm @3xl:table">
+                                    <thead class="bg-muted text-muted-foreground"><tr><th v-for="col in t.cols" :key="col" class="px-5 py-2 text-left font-medium">{{ col }}</th></tr></thead>
+                                    <tbody>
+                                        <tr v-for="row in state.rows" :key="row.id" class="border-t border-border transition-colors duration-(--motion-fast) hover:bg-muted/50">
+                                            <td class="px-5 py-3 font-medium">{{ row.name }}</td>
+                                            <td class="px-5 py-3 text-muted-foreground">{{ row.email }}</td>
+                                            <td class="px-5 py-3"><span class="rounded-full px-2.5 py-0.5 text-xs font-medium" :class="badge[row.status]">{{ t.status[row.status] }}</span></td>
+                                            <td class="px-5 py-3 text-right tabular-nums">{{ row.total }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                                <ul class="divide-y divide-border @3xl:hidden">
+                                    <li v-for="row in state.rows" :key="row.id" class="flex items-center justify-between gap-3 p-4">
+                                        <div class="min-w-0"><p class="truncate font-medium">{{ row.name }}</p><p class="truncate text-xs text-muted-foreground">{{ row.email }}</p></div>
+                                        <span class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium" :class="badge[row.status]">{{ t.status[row.status] }}</span>
+                                    </li>
+                                </ul>
+                            </template>
+                        </section>
+
+                        <!-- Typography sample. -->
+                        <section class="flex w-full flex-col gap-3 rounded-(--radius) border border-border bg-card p-5 text-card-foreground shadow-sm" :class="mock.layout.align === 'center' ? 'items-center' : 'text-left'">
+                            <p class="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{{ t.type }}</p>
+                            <p class="font-heading text-4xl font-bold tracking-tight">{{ t.display }}</p>
+                            <p class="font-heading text-2xl font-semibold">{{ t.heading }}</p>
+                            <p class="max-w-prose text-base leading-relaxed">{{ t.body }}</p>
+                            <p class="text-sm text-muted-foreground">{{ t.small }} <a href="#" class="text-primary underline-offset-4 hover:underline" @click.prevent>{{ t.link }}</a></p>
+                            <code class="w-fit rounded bg-muted px-2 py-1 font-mono text-sm">npm run check</code>
+                        </section>
+                    </div>
+                </div>
+            </div>
+        </mock-frame>
+    </main>
+    <mock-toast></mock-toast>
+    <mock-modal v-model:open="state.modal" :title="t.modalTitle" :confirm-text="t.modalConfirm" tone="destructive" @confirm="toast(t.modalDone, 'success')">{{ t.modalText }}</mock-modal>
+</div>
+<script type="module">
+import { createMock } from "./_kit/kit.js"
+
+// The specimen: one sample page (navigation, KPIs, buttons, form, chart, table, empty state, modal,
+// toasts, typography) using theme tokens only, to compare themes, light/dark and motion side by side.
+const TEXT = {
+    "pt-PT": {
+        brand: "Atelier", eyebrow: "Visão geral · dezembro", title: "Bom dia, Ana",
+        nav: [{ label: "Início", icon: "house" }, { label: "Clientes", icon: "users" }, { label: "Faturas", icon: "receipt" }, { label: "Definições", icon: "settings" }],
+        open: "Abrir modal", create: "Novo cliente", created: "Cliente criado",
+        kpis: [{ label: "Receita", value: "€ 48 210", delta: "+12,4% vs. novembro", up: true }, { label: "Clientes ativos", value: "1 284", delta: "+3,1%", up: true }, { label: "Faturas em atraso", value: "17", delta: "+4 esta semana", up: false }, { label: "Satisfação", value: "4,8", delta: "+0,2", up: true }],
+        buttons: "Botões e etiquetas",
+        tones: { primary: "Principal", secondary: "Secundário", outline: "Contorno", ghost: "Discreto", destructive: "Apagar", disabled: "Desativado" },
+        status: { ok: "Pago", wait: "Pendente", fail: "Em atraso" },
+        form: "Formulário", name: "Nome", namePh: "Nome do cliente", nameError: "Indique um nome com pelo menos 3 letras.",
+        plan: "Plano", plans: ["Básico", "Profissional", "Empresa"], agree: "Enviar fatura por email", clear: "Limpar", save: "Guardar", saved: "Guardado",
+        chart: "Receita por mês", series: "Série", months: ["Jul", "Ago", "Set", "Out", "Nov", "Dez"],
+        table: "Últimas faturas", empty: "Esvaziar", fill: "Carregar dados", emptyTitle: "Sem faturas", emptyText: "Quando emitir a primeira fatura, ela aparece aqui.",
+        cols: ["Cliente", "Email", "Estado", "Total"],
+        type: "Tipografia", display: "Design que se sente", heading: "Títulos claros, texto calmo",
+        body: "O texto corrido usa a fonte do corpo, com altura de linha confortável. Experimente pares de fontes, escalas e espaçamentos no painel Afinar e compare os temas lado a lado.",
+        small: "Texto secundário com uma", link: "ligação",
+        modalTitle: "Apagar cliente?", modalText: "Esta ação não pode ser desfeita. As faturas do cliente ficam arquivadas.", modalConfirm: "Apagar", modalDone: "Cliente apagado",
+    },
+    "en-US": {
+        brand: "Atelier", eyebrow: "Overview · December", title: "Good morning, Ana",
+        nav: [{ label: "Home", icon: "house" }, { label: "Customers", icon: "users" }, { label: "Invoices", icon: "receipt" }, { label: "Settings", icon: "settings" }],
+        open: "Open modal", create: "New customer", created: "Customer created",
+        kpis: [{ label: "Revenue", value: "$48,210", delta: "+12.4% vs. November", up: true }, { label: "Active customers", value: "1,284", delta: "+3.1%", up: true }, { label: "Overdue invoices", value: "17", delta: "+4 this week", up: false }, { label: "Satisfaction", value: "4.8", delta: "+0.2", up: true }],
+        buttons: "Buttons and badges",
+        tones: { primary: "Primary", secondary: "Secondary", outline: "Outline", ghost: "Ghost", destructive: "Delete", disabled: "Disabled" },
+        status: { ok: "Paid", wait: "Pending", fail: "Overdue" },
+        form: "Form", name: "Name", namePh: "Customer name", nameError: "Enter a name with at least 3 letters.",
+        plan: "Plan", plans: ["Basic", "Professional", "Business"], agree: "Email the invoice", clear: "Clear", save: "Save", saved: "Saved",
+        chart: "Revenue by month", series: "Series", months: ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+        table: "Latest invoices", empty: "Empty", fill: "Load data", emptyTitle: "No invoices", emptyText: "When you issue your first invoice, it shows up here.",
+        cols: ["Customer", "Email", "Status", "Total"],
+        type: "Typography", display: "Design you can feel", heading: "Clear headings, calm text",
+        body: "Body text uses the body font with a comfortable line height. Try font pairs, scales and spacing in the Tune panel and compare themes side by side.",
+        small: "Secondary text with a", link: "link",
+        modalTitle: "Delete customer?", modalText: "This cannot be undone. The customer's invoices stay archived.", modalConfirm: "Delete", modalDone: "Customer deleted",
+    },
+}
+const t = TEXT[document.documentElement.lang] ?? TEXT["pt-PT"]
+const rows = () => [
+    { id: 1, name: "Maria Costa", email: "maria@exemplo.pt", status: "ok", total: "€ 1 240" },
+    { id: 2, name: "João Pereira", email: "joao@exemplo.pt", status: "wait", total: "€ 860" },
+    { id: 3, name: "Rita Almeida", email: "rita@exemplo.pt", status: "fail", total: "€ 2 115" },
+    { id: 4, name: "Tiago Santos", email: "tiago@exemplo.pt", status: "ok", total: "€ 430" },
+]
+
+createMock({
+    // Themes to compare (names from _kit/themes.json, or "*" for all).
+    themes: __THEMES__,
+    state: () => ({ page: 0, name: "", plan: t.plans[1], agree: true, error: false, modal: false, rows: rows() }),
+    setup() {
+        return {
+            t,
+            rows,
+            bars: [42, 58, 51, 74, 66, 88],
+            badge: { ok: "bg-success/15 text-success", wait: "bg-warning/15 text-warning", fail: "bg-destructive/15 text-destructive" },
+        }
+    },
+    methods: {
+        submit() {
+            this.state.error = this.state.name.trim().length < 3
+            if (!this.state.error) this.toast(t.saved, "success")
+        },
+    },
+})
+</script>
+</body>
+</html>

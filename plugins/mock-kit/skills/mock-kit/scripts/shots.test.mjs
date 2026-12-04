@@ -36,6 +36,14 @@ test("shotPlan with options puts them in the URL and the file name", () => {
     assert.equal(shotPlan({ slug: "checkout", variants: ["A"], options: [] })[0].file, "checkout-A-no-options-desktop.png", "no options must not overwrite the default shots")
 })
 
+test("shotPlan with themes, picks and dark mode puts them in the URL and the file name", () => {
+    const plan = shotPlan({ slug: "amostra", themes: ["atual", "oceano"], devices: ["desktop"], mode: "dark", picks: { style: "style:editorial", colors: null } })
+    assert.deepEqual(plan.map((shot) => [shot.file, shot.query]), [
+        ["amostra-A-atual-style-editorial-dark-desktop.png", "?variant=A&device=desktop&shot=1&theme=atual&style=style%3Aeditorial&mode=dark"],
+        ["amostra-A-oceano-style-editorial-dark-desktop.png", "?variant=A&device=desktop&shot=1&theme=oceano&style=style%3Aeditorial&mode=dark"],
+    ])
+})
+
 test("browserArgs runs headless with a window size, a time budget and its own profile", () => {
     const args = browserArgs({ url: "http://127.0.0.1:1/x.html", file: "/out/x.png", size: [390, 844], profileDir: "/tmp/p" })
     assert.ok(args.includes("--headless=new"))
