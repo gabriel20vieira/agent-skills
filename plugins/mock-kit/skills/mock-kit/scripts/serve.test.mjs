@@ -15,9 +15,9 @@ writeFileSync(join(root, "_kit", "kit.js"), "export {}")
 writeFileSync(join(base, "secret.txt"), "secret")
 after(() => rmSync(base, { recursive: true, force: true }))
 
-function get(port, path, method = "GET", body = null) {
+function get(port, path, method = "GET", body = null, headers = body === null ? {} : { "content-type": "application/json" }) {
     return new Promise((resolve, reject) => {
-        const req = request({ host: "127.0.0.1", port, path, method }, (res) => {
+        const req = request({ host: "127.0.0.1", port, path, method, headers }, (res) => {
             let body = ""
             res.on("data", (chunk) => { body += chunk })
             res.on("end", () => resolve({ status: res.statusCode, type: res.headers["content-type"], body }))
@@ -76,7 +76,27 @@ test("renders / fresh and saves the mock choice by POST /_kit/choice", async () 
         assert.deepEqual(saved, [{ file: "pay.html", variant: "B", options: ["Z"] }])
         assert.equal((await get(port, "/_kit/choice", "POST", "{nope")).status, 400)
         assert.equal((await get(port, "/_kit/choice", "POST", JSON.stringify({ file: "pay.html", variant: "bad", options: [] }))).status, 400)
-        assert.equal((await get(port, "/_kit/choice", "POST", "x".repeat(20000))).status, 413)
+        assert.equal((await get(port, "/_kit/choice", "POST", "x".repeat(70000))).status, 413)
+        // Another site cannot write: cross-origin and non-JSON posts are refused.
+        const body = JSON.stringify({ file: "pay.html", variant: "B", options: [] })
+        assert.equal((await get(port, "/_kit/choice", "POST", body, { "content-type": "application/json", origin: "https://evil.example" })).status, 403)
+        assert.equal((await get(port, "/_kit/choice", "POST", body, { "content-type": "text/plain" })).status, 415)
+        assert.equal((await get(port, "/_kit/choice", "POST", body, { "content-type": "application/json", origin: `http://127.0.0.1:${port}` })).status, 200)
+        // No theme handler: the theme endpoint is closed.
+        assert.equal((await get(port, "/_kit/theme", "POST", "{}")).status, 405)
+    } finally {
+        server.close()
+    }
+})
+
+test("POST /_kit/theme saves the theme panel's edits through saveTheme", async () => {
+    const saved = []
+    const { server, port } = await startServer({ root, port: 0, saveTheme: (edits) => { saved.push(edits); return { name: edits.name } } })
+    try {
+        const ok = await get(port, "/_kit/theme", "POST", JSON.stringify({ name: "oceano", light: { primary: "#0ea5e9" } }))
+        assert.equal(ok.status, 200)
+        assert.deepEqual(saved, [{ name: "oceano", light: { primary: "#0ea5e9" } }])
+        assert.equal((await get(port, "/_kit/theme", "POST", "[]")).status, 400)
     } finally {
         server.close()
     }

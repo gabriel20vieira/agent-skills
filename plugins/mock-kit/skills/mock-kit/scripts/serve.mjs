@@ -38,15 +38,15 @@ export function resolveRequest(root, rawUrl) {
     return target
 }
 
-const MAX_BODY = 16 * 1024
+const MAX_BODY = 64 * 1024
 
 function send(res, status, body, type = "text/plain; charset=utf-8") {
     res.writeHead(status, { "content-type": type, "cache-control": "no-store" })
     res.end(body)
 }
 
-/** POST /_kit/choice: the mock bar records the variant and options shown, through saveChoice. */
-function receiveChoice(req, res, saveChoice) {
+/** A JSON POST handled by save (POST /_kit/choice from the bar, POST /_kit/theme from the theme panel). */
+function receiveJson(req, res, save) {
     let body = ""
     let tooBig = false
     req.on("data", (chunk) => {
@@ -56,14 +56,15 @@ function receiveChoice(req, res, saveChoice) {
     })
     req.on("end", () => {
         if (tooBig) return send(res, 413, "Too large")
-        let choice
+        let value
         try {
-            choice = JSON.parse(body)
+            value = JSON.parse(body)
         } catch {
             return send(res, 400, "Invalid JSON")
         }
+        if (!value || typeof value !== "object" || Array.isArray(value)) return send(res, 400, "Invalid body")
         try {
-            send(res, 200, JSON.stringify(saveChoice(choice)), TYPES[".json"])
+            send(res, 200, JSON.stringify(save(value)), TYPES[".json"])
         } catch (error) {
             send(res, 400, String(error?.message ?? error))
         }
@@ -73,14 +74,20 @@ function receiveChoice(req, res, saveChoice) {
 /**
  * Starts the server; resolves with { server, port, url }.
  * - renderIndex(): when given, / and /index.html are rendered on each request (always current).
- * - saveChoice({ file, variant, options }): when given, POST /_kit/choice records the mock's choice.
+ * - saveChoice({ file, variant, options, theme, mode }): when given, POST /_kit/choice records the mock's choice.
+ * - saveTheme({ name, saveAs, light, dark, layout, fonts }): when given, POST /_kit/theme saves the theme panel's edits.
+ * Only same-origin JSON posts are accepted: a page on another site cannot write to the mocks.
  */
-export function startServer({ root, port = 8765, host = "127.0.0.1", renderIndex = null, saveChoice = null }) {
+export function startServer({ root, port = 8765, host = "127.0.0.1", renderIndex = null, saveChoice = null, saveTheme = null }) {
     const server = createServer((req, res) => {
         const path = (req.url ?? "/").split(/[?#]/)[0]
-        if (path === "/_kit/choice") {
-            if (!saveChoice || req.method !== "POST") return send(res, 405, "Method not allowed")
-            return receiveChoice(req, res, saveChoice)
+        const handlers = { "/_kit/choice": saveChoice, "/_kit/theme": saveTheme }
+        if (path in handlers) {
+            if (!handlers[path] || req.method !== "POST") return send(res, 405, "Method not allowed")
+            const origin = req.headers.origin
+            if (origin && origin !== `http://${req.headers.host}`) return send(res, 403, "Forbidden")
+            if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) return send(res, 415, "JSON only")
+            return receiveJson(req, res, handlers[path])
         }
         if (renderIndex && (path === "/" || path === "/index.html")) {
             try {

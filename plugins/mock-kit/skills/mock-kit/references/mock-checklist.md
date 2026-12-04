@@ -11,6 +11,8 @@ Go through this in the browser, on the served page, before the user sees anythin
 - [ ] Empty, loading and error states exist where the real feature has them (a filter with no
       results, a failed payment).
 - [ ] Destructive actions ask with `<mock-modal>`, never `confirm()`.
+- [ ] Every popup opens inside the frame: with it open, the bar still switches variant, option
+      and screen.
 - [ ] "Reset" (in the bar) restores the initial state.
 - [ ] Every variant works on its own (switch with the bar tabs).
 - [ ] Every option works on and off, alone and together, in each variant that has it.
@@ -24,7 +26,11 @@ Go through this in the browser, on the served page, before the user sees anythin
 - [ ] "Estado" in the bar shows the simulated state; the page has no state panel.
 - [ ] Texts are realistic and in the project's language; no "lorem ipsum", no "Item 1".
 - [ ] The look follows the project: theme colours, font and radius, and its UI guide if any.
-- [ ] Page and frame are white.
+- [ ] The page and the bar are white; the frame follows the theme.
+- [ ] With themes: every visual value comes from tokens (no `bg-blue-600`, no `duration-300`;
+      `check` warns), each theme and its dark mode look right in every variant, the layout
+      follows `mock.layout`, and "Reduzir movimento" leaves nothing moving
+      (`references/themes.md`).
 - [ ] `node mock-kit.mjs shots <slug>` ran and the screenshots look right: open them before
       sending.
 

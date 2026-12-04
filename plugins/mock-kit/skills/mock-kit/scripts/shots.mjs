@@ -1,5 +1,5 @@
 // Screenshots of a mock with the machine's Chrome, Edge or Chromium in headless mode: every
-// variant, on desktop, tablet and mobile, into <dir>/_shots/.
+// variant (and, when asked, every theme), on desktop, tablet and mobile, into <dir>/_shots/.
 import { execFile } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -35,17 +35,25 @@ export function findBrowser({ env = process.env, platform = process.platform, ex
 
 const fileSafe = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
 
-/** One shot per variant and device. With options (a list, even empty), exactly those are on. */
-export function shotPlan({ slug, variants = ["A"], devices = DEVICES, options = null }) {
+/** One shot per variant, theme and device. With options (a list, even empty), exactly those are on.
+ * themes: null (the mock's default) or names; mode: "dark" for the themes' dark mode; picks:
+ * { style, colors } to show a pair other than the theme's own (ids as in `choice`). */
+export function shotPlan({ slug, variants = ["A"], devices = DEVICES, options = null, themes = null, mode = null, picks = {} }) {
     const suffix = options ? (options.length ? `-${options.map(fileSafe).join("+")}` : "-no-options") : ""
     const optionQuery = options ? `&options=${encodeURIComponent(options.join(","))}` : ""
-    return variants.flatMap((variant) => devices.map((device) => ({
+    const modeSuffix = mode === "dark" ? "-dark" : ""
+    const modeQuery = mode ? `&mode=${mode}` : ""
+    const chosen = Object.entries(picks ?? {}).filter(([, id]) => id)
+    const pickSuffix = chosen.map(([, id]) => `-${fileSafe(id)}`).join("")
+    const pickQuery = chosen.map(([key, id]) => `&${key}=${encodeURIComponent(id)}`).join("")
+    return variants.flatMap((variant) => (themes ?? [null]).flatMap((theme) => devices.map((device) => ({
         variant,
+        theme,
         device,
-        file: `${slug}-${variant}${suffix}-${device}.png`,
-        query: `?variant=${encodeURIComponent(variant)}&device=${device}&shot=1${optionQuery}`,
+        file: `${slug}-${variant}${suffix}${theme ? `-${fileSafe(theme)}` : ""}${pickSuffix}${modeSuffix}-${device}.png`,
+        query: `?variant=${encodeURIComponent(variant)}&device=${device}&shot=1${optionQuery}${theme ? `&theme=${encodeURIComponent(theme)}` : ""}${pickQuery}${modeQuery}`,
         size: SIZES[device],
-    })))
+    }))))
 }
 
 export function browserArgs({ url, file, size, profileDir }) {
@@ -66,7 +74,7 @@ export function browserArgs({ url, file, size, profileDir }) {
 
 /** Serves the mocks folder on a free port and captures every shot of one mock. Returns the PNG paths.
  * variants limits the variants; options turns exactly those options on. */
-export async function takeShots({ root, dir, slug, browser = findBrowser(), variants = null, options = null }) {
+export async function takeShots({ root, dir, slug, browser = findBrowser(), variants = null, options = null, themes = null, mode = null, picks = {} }) {
     if (!browser) throw new Error("No Chrome, Edge or Chromium found: set MOCK_KIT_BROWSER or pass --browser <path>")
     const base = join(root, dir)
     const registry = JSON.parse(readFileSync(join(base, "mocks.json"), "utf8"))
@@ -78,7 +86,7 @@ export async function takeShots({ root, dir, slug, browser = findBrowser(), vari
     const { server, url } = await startServer({ root: base, port: 0 })
     const files = []
     try {
-        for (const shot of shotPlan({ slug, variants: variants ?? mock.variants ?? ["A"], options })) {
+        for (const shot of shotPlan({ slug, variants: variants ?? mock.variants ?? ["A"], options, themes, mode, picks })) {
             const file = join(outDir, shot.file)
             rmSync(file, { force: true })
             await run(browser, browserArgs({ url: `${url}${mock.file}${shot.query}`, file, size: shot.size, profileDir }), { timeout: 90000 })
