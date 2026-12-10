@@ -1,6 +1,6 @@
 ---
 name: docs-keeper
-description: Use whenever you change code, config or behaviour that the project's documentation describes, when you finish a task that changed code, when a project has no docs/ yet, or when asked to document something - keeps docs/ as one folder per category (architecture, ui, data, api, auth, operations, ...) and one file per topic, detects and creates what is missing, updates what changed, and keeps every doc listed in CLAUDE.md.
+description: Use whenever you change code, config or behaviour that the project's documentation describes, when you finish a task that changed code, when a project has no docs/ yet, or when asked to document something - keeps docs/ as one folder per category (architecture, ui, data, api, auth, domain, operations, changes, ...) and one file per topic, detects and creates what is missing, updates what changed, and keeps every doc listed in CLAUDE.md.
 ---
 
 # Docs keeper
@@ -44,8 +44,13 @@ the project: keep them as they are and do not move their files.
   `Updated:` date and the `Sources:` list. A new topic gets a new file in its category; a new
   category gets a new folder. `node "$DOCS" stale` lists docs whose sources changed since they
   were last updated: go through them before you finish.
+- **A business rule** added or changed (a validation, a limit, a state transition, a
+  calculation) goes in `docs/domain/`, in the topic that covers it.
 - **A real decision** (an approach chosen over another, a library adopted, a rule accepted)
   gets its own file in `docs/decisions/`.
+- **When a change is done** (a task, a PR), record it: `node "$DOCS" change <slug> [title]`
+  creates `docs/changes/<today>-<slug>.md`; fill in what changed, why and which docs you
+  updated. One file per change; a fix to the same change the same day edits that file.
 - **Before committing**, run `node "$DOCS" index` and `node "$DOCS" check`, and commit the docs
   with the code they describe.
 
