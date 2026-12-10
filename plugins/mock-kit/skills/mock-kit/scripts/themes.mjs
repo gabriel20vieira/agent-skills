@@ -29,8 +29,13 @@ export function themePaths(root, dir) {
     return { kit, registry: join(kit, "themes.json"), dir: join(kit, "themes"), file: (name) => join(kit, "themes", `${name}.css`) }
 }
 
+// Kits written before googleFontsUrl skipped token references hold links like "family=var(--font-sans)".
+const badFontUrl = (url) => /family=var\(/.test(url)
+
 export function readThemes({ root, dir }) {
-    return readJson(themePaths(root, dir).registry, { themes: [] })
+    const registry = readJson(themePaths(root, dir).registry, { themes: [] })
+    for (const entry of registry.themes ?? []) if (Array.isArray(entry.fonts)) entry.fonts = entry.fonts.filter((url) => !badFontUrl(url))
+    return registry
 }
 
 function writeThemes({ root, dir }, registry) {

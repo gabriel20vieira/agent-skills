@@ -103,3 +103,12 @@ test("searchData matches every word, in any order", () => {
     assert.equal(searchData("presets").length, 42)
     assert.throws(() => searchData("colours"), /Unknown data/)
 })
+
+test("readThemes drops font links built from a token reference (older kits)", () => {
+    const root = project()
+    const path = themePaths(root, dir).registry
+    const registry = JSON.parse(readFileSync(path, "utf8"))
+    registry.themes[0].fonts = ["https://fonts.googleapis.com/css2?family=var(--font-sans):wght@400&display=swap", "https://fonts.googleapis.com/css2?family=Inter&display=swap"]
+    writeFileSync(path, JSON.stringify(registry))
+    assert.deepEqual(readThemes({ root, dir }).themes[0].fonts, ["https://fonts.googleapis.com/css2?family=Inter&display=swap"])
+})

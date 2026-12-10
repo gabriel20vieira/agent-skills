@@ -283,7 +283,7 @@ export function googleFontsUrl(families) {
     const names = []
     for (const stack of families) {
         const first = String(stack ?? "").split(",")[0].trim().replace(/^["']|["']$/g, "")
-        if (first && !generic.has(first.toLowerCase()) && !names.includes(first)) names.push(first)
+        if (first && !first.startsWith("var(") && !generic.has(first.toLowerCase()) && !names.includes(first)) names.push(first)
     }
     if (!names.length) return null
     return `https://fonts.googleapis.com/css2?${names.map((name) => `family=${name.replace(/ /g, "+")}:wght@400;500;600;700`).join("&")}&display=swap`

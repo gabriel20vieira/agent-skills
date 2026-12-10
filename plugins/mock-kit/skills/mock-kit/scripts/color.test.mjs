@@ -47,6 +47,7 @@ test("scale gives eleven steps from light to dark", () => {
 
 test("googleFontsUrl skips system fonts and joins the rest once", () => {
     assert.equal(googleFontsUrl(["ui-sans-serif, system-ui", "Georgia, serif"]), null)
+    assert.equal(googleFontsUrl(["var(--font-sans)", "ui-sans-serif, system-ui"]), null, "a token reference is not a font")
     const url = googleFontsUrl(["\"Playfair Display\", serif", "Inter, sans-serif", "Inter"])
     assert.equal(url, "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap")
 })
