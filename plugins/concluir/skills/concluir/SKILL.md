@@ -163,8 +163,8 @@ Research-only sessions (no branch) are deleted too, once their result reached th
 
 ## 11. Close
 
-- Mocks now implemented (a `mocks.json` from mock-kit): set them to `implementada` with mock-kit's
-  `status` command.
+- Mocks and blueprints now implemented (a `mocks.json` from atelier): set them to `implementada`
+  with atelier's `status` and `plan status` commands.
 - `wrap_up` with the state: what came in, the suite, the PR link, what is left to verify or
   decide.
 - A short answer to the user with the PR link and what needs their action (merging the PR,

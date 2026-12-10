@@ -28,7 +28,7 @@ node <plugin>/skills/docs-keeper/scripts/docs-index.mjs stale   # docs whose sou
 ```
 
 Docs are written in `docs.language` from `docs/settings.md` when the project has one. The
-dev-crew scribe follows this plugin's layout when both are installed.
+atelier crew's scribe follows this plugin's layout when both are installed.
 
 Design: `docs/superpowers/specs/2026-10-22-docs-keeper-design.md`.
 

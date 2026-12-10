@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planta · __TITLE__</title>
+__HEAD__
+<style>
+[v-cloak] { display: none; }
+.mermaid-box svg { max-width: 100%; height: auto; }
+pre { tab-size: 4; }
+</style>
+</head>
+<body class="bg-white text-slate-900 antialiased">
+<div id="app" v-cloak class="flex h-screen flex-col">
+    <header class="flex flex-col gap-2 border-b border-slate-200 px-4 pt-3">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <a href="./index.html" class="text-sm text-slate-500 hover:text-slate-900">← Mocks</a>
+            <h1 class="text-base font-semibold">Planta · {{ model.title }}</h1>
+            <span class="flex gap-1 text-xs">
+                <span v-for="(count, status) in statusCounts" :key="status" :class="['rounded px-1.5 py-0.5', STATUS[status].badge]">{{ count }} {{ STATUS[status].label }}</span>
+            </span>
+            <a v-if="model.mock" :href="mockUrl" target="_blank" class="ml-auto rounded-md border border-slate-200 px-2.5 py-1 text-sm hover:bg-slate-50">Abrir mock ↗</a>
+            <button type="button" class="rounded-md border border-slate-200 px-2.5 py-1 text-sm hover:bg-slate-50" :class="model.mock ? '' : 'ml-auto'" @click="showDecisions = !showDecisions">
+                Decisões <span class="rounded bg-slate-900 px-1.5 text-xs text-white">{{ decisionList.length }}</span>
+            </button>
+            <span class="text-xs text-slate-500" :title="saveState === 'local' ? 'Sem o servidor do atelier' : 'mocks.json'">{{ saveState === 'saved' ? 'guardado' : saveState === 'saving' ? 'a guardar…' : 'só neste browser' }}</span>
+        </div>
+        <p class="max-w-4xl text-sm text-slate-600">{{ model.summary }}</p>
+        <div class="flex flex-wrap items-end gap-4">
+            <nav class="flex gap-1" role="tablist">
+                <button v-for="tab in TABS" :key="tab.id" type="button" role="tab" :aria-selected="view === tab.id"
+                    :class="['border-b-2 px-3 py-2 text-sm', view === tab.id ? 'border-slate-900 font-medium' : 'border-transparent text-slate-500 hover:text-slate-900']"
+                    @click="view = tab.id">{{ tab.label }}</button>
+            </nav>
+            <div class="mb-1.5 ml-auto flex flex-wrap items-center gap-1 text-sm">
+                <span class="text-slate-500">Funcionalidade:</span>
+                <button type="button" :class="chip(filter === null)" @click="filter = null">Todas</button>
+                <button v-for="feature in model.features" :key="feature.id" type="button" :class="[chip(filter === feature.id), removed.has('feature:' + feature.id) ? 'line-through opacity-50' : '']"
+                    @click="filter = filter === feature.id ? null : feature.id; select('feature:' + feature.id)">{{ feature.label }}</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="flex min-h-0 flex-1">
+        <main class="min-w-0 flex-1 overflow-auto p-4">
+            <p v-if="saveState === 'local'" class="mb-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">Sem o servidor do atelier: as decisões ficam só neste browser. Abre a planta com <code>atelier.mjs serve</code> para o Claude as ler.</p>
+
+            <!-- Mapa -->
+            <section v-if="view === 'map'" ref="mapBox" class="relative">
+                <svg class="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
+                    <path v-for="edge in edgePaths" :key="edge.key" :d="edge.d" fill="none"
+                        :stroke="edge.hot ? '#0f172a' : '#cbd5e1'" :stroke-width="edge.hot ? 2 : 1.25" :stroke-dasharray="edge.dead ? '4 4' : ''" :opacity="edge.dim ? 0.25 : 1"></path>
+                </svg>
+                <div class="relative grid grid-cols-4 gap-x-16 gap-y-2">
+                    <div v-for="column in MAP_COLUMNS" :key="column.label" class="flex flex-col gap-2">
+                        <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ column.label }}</h2>
+                        <button v-for="node in mapNodes(column)" :key="node.id" type="button" :data-node="node.id" @click="select(node.id)"
+                            :class="['flex flex-col items-start gap-1 rounded-lg border bg-white px-3 py-2 text-left text-sm shadow-sm transition', nodeClass(node)]">
+                            <span class="flex w-full items-center gap-2">
+                                <span class="rounded bg-slate-100 px-1 text-[10px] uppercase text-slate-500">{{ TYPES[node.type] }}</span>
+                                <span :class="['ml-auto rounded px-1.5 text-[10px]', STATUS[node.status].badge]">{{ STATUS[node.status].label }}</span>
+                            </span>
+                            <span class="break-all font-medium" :class="removed.has(node.id) ? 'line-through' : ''">{{ node.label }}</span>
+                            <span v-if="decisions[node.id]" class="text-xs" :class="DECISION[decisions[node.id].action].text">{{ DECISION[decisions[node.id].action].label }}</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Dados -->
+            <section v-if="view === 'data'" class="flex flex-col gap-6">
+                <div class="rounded-lg border border-slate-200 p-3">
+                    <h2 class="mb-2 text-sm font-medium">Depois da mudança <span class="font-normal text-slate-500">(sem o que foi removido)</span></h2>
+                    <mermaid-view :code="erCode"></mermaid-view>
+                </div>
+                <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    <article v-for="table in model.tables" :key="table.id" :class="['rounded-lg border bg-white', nodeClass(node('table:' + table.id))]">
+                        <button type="button" class="flex w-full items-center gap-2 border-b border-slate-100 px-3 py-2 text-left" @click="select('table:' + table.id)">
+                            <span class="font-mono text-sm font-semibold" :class="removed.has('table:' + table.id) ? 'line-through' : ''">{{ table.id }}</span>
+                            <span :class="['ml-auto rounded px-1.5 text-[10px]', STATUS[table.status ?? 'same'].badge]">{{ STATUS[table.status ?? 'same'].label }}</span>
+                        </button>
+                        <ul class="divide-y divide-slate-100 text-sm">
+                            <li v-for="column in table.columns" :key="column.name">
+                                <button type="button" class="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-slate-50" :class="removed.has(colId(table, column)) ? 'opacity-40' : ''" @click="select(colId(table, column))">
+                                    <span class="font-mono" :class="removed.has(colId(table, column)) || node(colId(table, column)).status === 'remove' ? 'line-through' : ''">{{ column.name }}</span>
+                                    <span class="text-xs text-slate-500">{{ column.type }}<template v-if="column.pk"> · PK</template><template v-if="column.ref"> → {{ column.ref }}</template><template v-if="column.unique"> · único</template></span>
+                                    <span v-if="node(colId(table, column)).status !== 'same'" :class="['ml-auto rounded px-1.5 text-[10px]', STATUS[node(colId(table, column)).status].badge]">{{ STATUS[node(colId(table, column)).status].label }}</span>
+                                </button>
+                            </li>
+                        </ul>
+                        <p v-if="table.indexes?.length" class="border-t border-slate-100 px-3 py-1.5 text-xs text-slate-500">Índices: {{ table.indexes.join(", ") }}</p>
+                    </article>
+                </div>
+            </section>
+
+            <!-- Fluxos -->
+            <section v-if="view === 'flows'" class="flex flex-col gap-4">
+                <article v-for="flow in model.flows" :key="flow.id" :class="['rounded-lg border p-3', nodeClass(node('flow:' + flow.id))]">
+                    <button type="button" class="mb-2 flex w-full items-center gap-2 text-left" @click="select('flow:' + flow.id)">
+                        <h2 class="font-medium" :class="removed.has('flow:' + flow.id) ? 'line-through' : ''">{{ flow.label }}</h2>
+                        <span v-if="flow.feature" class="rounded bg-slate-100 px-1.5 text-xs text-slate-600">{{ featureLabel(flow.feature) }}</span>
+                        <span v-if="removed.has('flow:' + flow.id)" class="ml-auto text-xs text-rose-700">removido: {{ reason('flow:' + flow.id) }}</span>
+                    </button>
+                    <div :class="removed.has('flow:' + flow.id) ? 'opacity-30' : ''"><mermaid-view :code="flowCode(flow)"></mermaid-view></div>
+                </article>
+            </section>
+
+            <!-- API -->
+            <section v-if="view === 'api'">
+                <table class="w-full text-left text-sm">
+                    <thead class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                        <tr><th class="py-2 pr-3">Endpoint</th><th class="pr-3">Permissão</th><th class="pr-3">Corpo</th><th class="pr-3">Resposta</th><th class="pr-3">Erros</th><th>Estado</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <tr v-for="endpoint in model.endpoints" :key="endpoint.id" class="cursor-pointer align-top hover:bg-slate-50" :class="[removed.has('endpoint:' + endpoint.id) ? 'opacity-40' : '', selected === 'endpoint:' + endpoint.id ? 'bg-slate-50' : '']" @click="select('endpoint:' + endpoint.id)">
+                            <td class="py-2 pr-3 font-mono" :class="removed.has('endpoint:' + endpoint.id) ? 'line-through' : ''">
+                                <span :class="['mr-1 rounded px-1 text-[11px] font-semibold', METHOD[endpoint.id.split(' ')[0]]]">{{ endpoint.id.split(" ")[0] }}</span>{{ endpoint.id.split(" ")[1] }}
+                            </td>
+                            <td class="pr-3 font-mono text-xs">{{ endpoint.permission }}</td>
+                            <td class="pr-3 font-mono text-xs">{{ endpoint.body ?? "—" }}</td>
+                            <td class="pr-3 font-mono text-xs">{{ endpoint.returns }}</td>
+                            <td class="pr-3 text-xs">{{ (endpoint.errors ?? []).join(" · ") || "—" }}</td>
+                            <td><span :class="['rounded px-1.5 text-[10px]', STATUS[endpoint.status].badge]">{{ STATUS[endpoint.status].label }}</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <!-- Código -->
+            <section v-if="view === 'code'" class="flex flex-col gap-4">
+                <div class="flex flex-wrap items-center gap-2 text-sm">
+                    <span class="inline-flex rounded-md border border-slate-200 p-0.5">
+                        <button v-for="mode in [['files', 'Ficheiros'], ['symbols', 'Símbolos']]" :key="mode[0]" type="button" :class="['rounded px-2.5 py-1', codeMode === mode[0] ? 'bg-slate-900 text-white' : 'hover:bg-slate-50']" @click="codeMode = mode[0]">{{ mode[1] }}</button>
+                    </span>
+                    <template v-if="langs.length > 1">
+                        <span class="ml-2 text-slate-500">Linguagem:</span>
+                        <button type="button" :class="chip(langFilter === null)" @click="langFilter = null">Todas</button>
+                        <button v-for="lang in langs" :key="lang" type="button" :class="chip(langFilter === lang)" @click="langFilter = langFilter === lang ? null : lang">{{ lang }}</button>
+                    </template>
+                    <label class="ml-auto flex items-center gap-1.5 text-slate-600"><input type="checkbox" v-model="showSkeletons"> esqueletos</label>
+                </div>
+
+                <template v-if="codeMode === 'files'">
+                    <div v-for="group in fileGroups" :key="group.folder">
+                        <h2 class="mb-2 font-mono text-xs font-semibold text-slate-500">{{ group.folder }}/</h2>
+                        <div class="flex flex-col gap-2">
+                            <article v-for="file in group.files.filter((f) => !langFilter || node('file:' + f.path).item.lang === langFilter)" :key="file.path" :class="['overflow-hidden rounded-lg border', nodeClass(node('file:' + file.path))]">
+                                <button type="button" class="flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left" @click="select('file:' + file.path)">
+                                    <span :class="['rounded px-1.5 text-[10px]', ACTION[file.action].badge]">{{ ACTION[file.action].label }}</span>
+                                    <span class="font-mono text-sm" :class="removed.has('file:' + file.path) ? 'line-through' : ''">{{ file.path }}</span>
+                                    <span class="rounded border border-slate-200 px-1 text-[10px] text-slate-500">{{ node('file:' + file.path).item.lang }}</span>
+                                    <span v-if="adjust.has('file:' + file.path)" class="rounded bg-amber-100 px-1.5 text-xs text-amber-900">ajustar</span>
+                                    <span class="ml-auto flex flex-wrap gap-1">
+                                        <span v-for="id in file.implements" :key="id" class="rounded bg-slate-100 px-1.5 font-mono text-[11px] text-slate-600" :class="removed.has(id) ? 'line-through opacity-50' : ''">{{ id }}</span>
+                                    </span>
+                                </button>
+                                <ul v-if="file.symbols?.length" class="border-t border-slate-100 py-1">
+                                    <li v-for="symbol in file.symbols" :key="symbol.name">
+                                        <button type="button" :class="['flex w-full items-baseline gap-2 px-3 py-1 text-left hover:bg-slate-50', selected === symId(symbol) ? 'bg-slate-100' : '', removed.has(symId(symbol)) ? 'opacity-40' : '']" @click="select(symId(symbol))">
+                                            <span :class="['w-24 shrink-0 rounded px-1 text-center text-[10px]', kindBadge(symbol.kind)]">{{ kindLabel(symbol.kind) }}</span>
+                                            <code class="min-w-0 flex-1 whitespace-pre-wrap break-words text-xs" :class="removed.has(symId(symbol)) || node(symId(symbol)).status === 'remove' ? 'line-through' : ''">{{ symbol.signature ?? symbol.name }}</code>
+                                            <span v-if="adjust.has(symId(symbol))" class="shrink-0 rounded bg-amber-100 px-1.5 text-[10px] text-amber-900">ajustar</span>
+                                            <span v-if="node(symId(symbol)).status !== 'same'" :class="['shrink-0 rounded px-1.5 text-[10px]', STATUS[node(symId(symbol)).status].badge]">{{ STATUS[node(symId(symbol)).status].label }}</span>
+                                        </button>
+                                        <ul v-if="symbol.members?.length" class="ml-[7.25rem] border-l border-slate-200">
+                                            <li v-for="member in symbol.members" :key="member.name">
+                                                <button type="button" :class="['flex w-full items-baseline gap-2 py-0.5 pl-3 pr-3 text-left hover:bg-slate-50', selected === symId(member, symbol) ? 'bg-slate-100' : '', removed.has(symId(member, symbol)) ? 'opacity-40' : '']" @click="select(symId(member, symbol))">
+                                                    <span :class="['w-20 shrink-0 rounded px-1 text-center text-[10px]', kindBadge(member.kind)]">{{ kindLabel(member.kind) }}</span>
+                                                    <code class="min-w-0 flex-1 whitespace-pre-wrap break-words text-xs" :class="removed.has(symId(member, symbol)) || node(symId(member, symbol)).status === 'remove' ? 'line-through' : ''">{{ member.signature ?? member.name }}</code>
+                                                    <span v-if="adjust.has(symId(member, symbol))" class="shrink-0 rounded bg-amber-100 px-1.5 text-[10px] text-amber-900">ajustar</span>
+                                                    <span v-if="node(symId(member, symbol)).status !== node(symId(symbol)).status" :class="['shrink-0 rounded px-1.5 text-[10px]', STATUS[node(symId(member, symbol)).status].badge]">{{ STATUS[node(symId(member, symbol)).status].label }}</span>
+                                                </button>
+                                            </li>
+                                        </ul>
+                                    </li>
+                                </ul>
+                                <pre v-if="file.skeleton && (showSkeletons || !file.symbols?.length) && !removed.has('file:' + file.path)" class="overflow-x-auto border-t border-slate-100 bg-slate-50 px-3 py-2 text-xs leading-relaxed">{{ file.skeleton }}</pre>
+                            </article>
+                        </div>
+                    </div>
+                </template>
+
+                <template v-else>
+                    <div v-for="group in symbolGroups" :key="group.kind">
+                        <h2 class="mb-1.5 flex items-center gap-2 text-sm font-medium"><span :class="['rounded px-1.5 text-[11px]', kindBadge(group.kind)]">{{ kindLabel(group.kind) }}</span><span class="text-slate-500">{{ group.list.length }}</span></h2>
+                        <ul class="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                            <li v-for="item in group.list" :key="item.id">
+                                <button type="button" :class="['grid w-full grid-cols-[12rem_1fr_auto] items-baseline gap-3 px-3 py-1.5 text-left hover:bg-slate-50', selected === item.id ? 'bg-slate-100' : '', removed.has(item.id) ? 'opacity-40' : '']" @click="select(item.id)">
+                                    <span class="truncate font-mono text-sm font-medium" :class="removed.has(item.id) ? 'line-through' : ''">{{ item.label }}</span>
+                                    <span class="min-w-0">
+                                        <code class="block truncate text-xs text-slate-700" :title="item.item.signature">{{ item.item.signature }}</code>
+                                        <span class="font-mono text-[11px] text-slate-400">{{ item.item.file }}<template v-if="item.item.members?.length"> · {{ item.item.members.length }} membros</template></span>
+                                    </span>
+                                    <span class="flex gap-1">
+                                        <span v-if="adjust.has(item.id)" class="rounded bg-amber-100 px-1.5 text-[10px] text-amber-900">ajustar</span>
+                                        <span v-if="item.status !== 'same'" :class="['rounded px-1.5 text-[10px]', STATUS[item.status].badge]">{{ STATUS[item.status].label }}</span>
+                                    </span>
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+                </template>
+            </section>
+        </main>
+
+        <!-- Painel do item -->
+        <aside v-if="current" class="flex w-[26rem] shrink-0 flex-col gap-4 overflow-auto border-l border-slate-200 p-4 text-sm">
+            <div class="flex items-start gap-2">
+                <div class="min-w-0">
+                    <p class="text-xs uppercase tracking-wide text-slate-500">{{ TYPES[current.type] }}</p>
+                    <h2 class="break-all font-mono text-base font-semibold" :class="removed.has(current.id) ? 'line-through' : ''">{{ current.label }}</h2>
+                </div>
+                <button type="button" class="ml-auto rounded px-2 text-slate-400 hover:bg-slate-100 hover:text-slate-900" aria-label="Fechar" @click="selected = null">✕</button>
+            </div>
+            <p class="flex flex-wrap gap-1">
+                <span :class="['rounded px-1.5 py-0.5 text-xs', STATUS[current.status].badge]">plano: {{ STATUS[current.status].label }}</span>
+                <span v-if="current.feature" class="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{{ featureLabel(current.feature) }}</span>
+                <span v-if="removed.has(current.id) && reason(current.id)" class="rounded bg-rose-50 px-1.5 py-0.5 text-xs text-rose-700">cai com {{ reason(current.id) }}</span>
+            </p>
+            <p v-if="current.item.note" class="text-slate-600">{{ current.item.note }}</p>
+
+            <dl v-if="details(current).length" class="grid grid-cols-[7rem_1fr] gap-x-2 gap-y-1">
+                <template v-for="row in details(current)" :key="row[0]"><dt class="text-slate-500">{{ row[0] }}</dt><dd class="break-all font-mono text-xs leading-5">{{ row[1] }}</dd></template>
+            </dl>
+            <pre v-if="current.item.skeleton" class="overflow-x-auto rounded-md bg-slate-50 p-2 text-xs">{{ current.item.skeleton }}</pre>
+            <template v-if="current.type === 'symbol'">
+                <pre class="overflow-x-auto whitespace-pre-wrap rounded-md bg-slate-900 p-2 text-xs text-slate-100">{{ current.item.signature ?? current.label }}</pre>
+                <p v-if="current.item.doc" class="text-slate-700">{{ current.item.doc }}</p>
+                <div v-if="current.item.steps?.length">
+                    <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Passos</h3>
+                    <ol class="list-decimal space-y-0.5 pl-5 text-slate-700"><li v-for="step in current.item.steps" :key="step">{{ step }}</li></ol>
+                </div>
+                <div v-if="current.item.members?.length">
+                    <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Membros</h3>
+                    <p class="flex flex-col gap-0.5"><button v-for="member in current.item.members" :key="member.name" type="button" class="flex items-baseline gap-2 rounded px-1 text-left hover:bg-slate-100" @click="select('symbol:' + current.label + '.' + member.name)"><span :class="['w-20 shrink-0 rounded px-1 text-center text-[10px]', kindBadge(member.kind)]">{{ kindLabel(member.kind) }}</span><code class="text-xs">{{ member.signature ?? member.name }}</code></button></p>
+                </div>
+                <div v-if="current.refs?.size || current.external?.length">
+                    <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Chama e referencia</h3>
+                    <p class="flex flex-wrap gap-1">
+                        <button v-for="id in current.refs" :key="id" type="button" :class="['rounded px-1.5 font-mono text-[11px] hover:bg-slate-200', removed.has(id) ? 'bg-rose-100 line-through' : 'bg-slate-100']" @click="select(id)">{{ id.slice(7) }}</button>
+                        <span v-for="name in current.external" :key="name" class="rounded border border-dashed border-slate-300 px-1.5 font-mono text-[11px] text-slate-500" title="já existe no projeto ou numa biblioteca">{{ name }}</span>
+                    </p>
+                </div>
+                <div v-if="referencedBy(current.id).length">
+                    <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Chamado / referenciado por</h3>
+                    <p class="flex flex-wrap gap-1"><button v-for="id in referencedBy(current.id)" :key="id" type="button" class="rounded bg-slate-100 px-1.5 font-mono text-[11px] hover:bg-slate-200" @click="select(id)">{{ id.slice(7) }}</button></p>
+                </div>
+                <p v-if="adjust.has(current.id)" class="rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-900">Ajustar: {{ adjust.get(current.id).join(", ") }} saiu.</p>
+            </template>
+
+            <div>
+                <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{{ current.type === 'symbol' ? 'Implementa' : 'Usa' }}</h3>
+                <p class="flex flex-wrap gap-1"><button v-for="id in uses(current)" :key="id" type="button" class="rounded bg-slate-100 px-1.5 font-mono text-[11px] hover:bg-slate-200" @click="select(id)">{{ id }}</button><span v-if="!uses(current).length" class="text-slate-400">nada</span></p>
+            </div>
+            <div>
+                <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Usado por</h3>
+                <p class="flex flex-wrap gap-1"><button v-for="id in usedBy(current.id)" :key="id" type="button" class="rounded bg-slate-100 px-1.5 font-mono text-[11px] hover:bg-slate-200" @click="select(id)">{{ id }}</button><span v-if="!usedBy(current.id).length" class="text-slate-400">nada</span></p>
+            </div>
+
+            <div class="flex flex-col gap-2 rounded-lg border border-slate-200 p-3">
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Decisão</h3>
+                <div class="flex gap-1">
+                    <button v-for="(meta, action) in DECISION" :key="action" type="button" @click="decide(current.id, action)"
+                        :class="['flex-1 rounded-md border px-2 py-1.5 font-medium', decisions[current.id]?.action === action ? meta.on : 'border-slate-200 hover:bg-slate-50']">{{ meta.label }}</button>
+                </div>
+                <textarea v-if="decisions[current.id]?.action === 'change'" v-model="decisions[current.id].note" rows="3" placeholder="O que muda? (o Claude lê esta nota)" class="rounded-md border border-slate-300 px-2 py-1.5"></textarea>
+                <button v-if="decisions[current.id]" type="button" class="w-fit text-xs text-slate-500 underline" @click="undecide(current.id)">limpar decisão</button>
+                <div v-if="decisions[current.id]?.action !== 'remove'" class="text-xs text-slate-600">
+                    <p v-if="impactOf(current.id).total">Se remover, caem também <strong>{{ impactOf(current.id).total }}</strong>: {{ impactOf(current.id).summary }}<template v-if="impactOf(current.id).options.length">, e a opção {{ impactOf(current.id).options.join(", ") }} da mock</template>.</p>
+                    <p v-else>Se remover, mais nada cai.</p>
+                    <p v-if="impactOf(current.id).adjust.length" class="mt-1">Ficam a precisar de ajuste: <span class="font-mono">{{ impactOf(current.id).adjust.map((id) => id.replace(/^symbol:/, "")).join(", ") }}</span>.</p>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Decisões -->
+    <div v-if="showDecisions" class="max-h-[45vh] overflow-auto border-t border-slate-200 bg-slate-50 p-4 text-sm">
+        <div class="mb-2 flex items-center gap-2">
+            <h2 class="font-medium">Decisões ({{ decisionList.length }})</h2>
+            <button type="button" class="ml-auto rounded-md border border-slate-300 bg-white px-2.5 py-1 hover:bg-slate-100" @click="copyText">{{ copied ? "Copiado" : "Copiar para o chat" }}</button>
+            <button type="button" class="rounded-md border border-slate-300 bg-white px-2.5 py-1 hover:bg-slate-100" @click="resetAll">Limpar tudo</button>
+        </div>
+        <p v-if="!decisionList.length" class="text-slate-500">Nenhuma ainda. Escolhe um item (no mapa, nos dados, nos fluxos, na API ou no código) e decide.</p>
+        <pre v-else class="whitespace-pre-wrap rounded-md border border-slate-200 bg-white p-3 text-xs">{{ decisionText }}</pre>
+    </div>
+</div>
+<script type="module" src="./_kit/plan-page.js"></script>
+</body>
+</html>

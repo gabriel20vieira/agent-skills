@@ -18,4 +18,4 @@ From the project's `CLAUDE.md`:
 - the rules the review checks (language of user-facing text, UI rules, API conventions);
 - the commit message style (or the file it points to);
 - the secrets that must never appear in logs, chat, commands or commits;
-- whether the project uses docs-keeper (a generated docs index) or mock-kit (`mocks.json`).
+- whether the project uses docs-keeper (a generated docs index) or atelier (`mocks.json`).

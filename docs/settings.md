@@ -1,6 +1,6 @@
 # Project settings
 
-> Preferências de trabalho dos agentes neste repo: branch base, limpeza de branches, merge, push e PR, checks antes de commit, língua dos docs, modelos e limites da dev-crew.
+> Preferências de trabalho dos agentes neste repo: branch base, limpeza de branches, merge, push e PR, checks antes de commit, língua dos docs, modelos e limites da crew do atelier.
 
 How agents work in this repo. Same format as `templates/nuxt-base/docs/settings.md`:
 
@@ -18,7 +18,7 @@ How agents work in this repo. Same format as `templates/nuxt-base/docs/settings.
 | `checks.beforeCommit` | `node --test skills/*/scripts/*.test.mjs plugins/*/skills/*/scripts/*.test.mjs`; `node plugins/docs-keeper/skills/docs-keeper/scripts/docs-index.mjs check`; `npm run check` in `templates/nuxt-base` when the template changed; for a module, the throwaway-project check in `CLAUDE.md` | commands | What must pass before every commit. |
 | `docs.language` | `pt-PT` | `en-US`, `pt-PT`, ... | Language of specs, plans and decision docs. Code and comments stay in English. |
 | `crew.models` | `principal fable, coordinator opus, developer sonnet, checker haiku, scribe opus` | `principal fable|opus, coordinator opus, developer sonnet, checker haiku, scribe opus` (suggested as written) | dev-crew: the model each role runs on. The principal is the session's model; the others are passed at launch. |
-| `crew.limits` | | `coordinator N, developer N, checker N` (suggested `coordinator 2, developer 4, checker 6`) | dev-crew: agents of each role running at once, counted by whoever launched them. |
+| `crew.limits` | | `coordinator N, developer N, checker N` (suggested `coordinator 2, developer 4, checker 6`) | atelier crew: agents of each role running at once, counted by whoever launched them. |
 
 Add a row when a new recurring question comes up, rather than asking it again in every
 session.
