@@ -35,8 +35,14 @@ outra"):
 | `operations/` | deploy, ambientes, backups, CI | Dockerfile, compose, CI, scripts de deploy |
 | `integrations/` | serviços externos e SDKs | SDKs de terceiros, chaves de API no `.env.example` |
 | `features/` | uma funcionalidade por ficheiro | módulos ou recursos do domínio |
+| `domain/` | lógica de negócio: regras e invariantes, estados e transições, cálculos, glossário | camada de serviços ou domínio, validações com regras, enums de estado, jobs que calculam |
+| `changes/` | registo das alterações, um ficheiro por alteração (o quê, porquê, docs atualizados) | sempre que há alterações de código |
 | `decisions/` | uma decisão por ficheiro | sempre que há decisões |
 | `guides/` | setup, tarefas frequentes | sempre |
+
+`features/` diz o que o utilizador faz; `domain/` diz que regras o sistema garante, venha o
+pedido de que ecrã ou endpoint vier. `changes/` é histórico: não fica desatualizado e o índice
+mostra só as cinco mais recentes.
 
 Pastas que já existem em `docs/` (por exemplo `superpowers/`) são categorias do projeto: entram
 no índice e não são reorganizadas.
@@ -64,7 +70,9 @@ o documento ficou desatualizado.
 - `check`: falha (código 1) se o índice no `CLAUDE.md` não for o que `index` escreveria, e diz
   o que falta ou sobra.
 - `stale`: para cada documento com `Updated:` e `Sources:`, lista os que têm uma fonte com um
-  commit mais recente do que a data `Updated:`.
+  commit mais recente do que a data `Updated:`. Ignora `changes/`.
+- `change <slug> [título]`: cria `docs/changes/<hoje>-<slug>.md` a partir do modelo (O que
+  mudou, Porquê, Docs atualizados, Seguimento). Recusa escrever por cima.
 
 ## 5. Skill
 

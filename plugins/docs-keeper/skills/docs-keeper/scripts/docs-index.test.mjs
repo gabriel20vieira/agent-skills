@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { after, test } from "node:test"
-import { applyIndex, checkIndex, collectDocs, END, findStale, parseDoc, renderIndex, START, writeIndex } from "./docs-index.mjs"
+import { applyIndex, CHANGES_SHOWN, checkIndex, collectDocs, END, findStale, newChange, parseDoc, renderIndex, START, writeIndex } from "./docs-index.mjs"
 
 const cli = join(import.meta.dirname, "docs-index.mjs")
 const root = mkdtempSync(join(tmpdir(), "docs-index-"))
@@ -72,6 +72,30 @@ test("renderIndex lists every doc by category with its summary", () => {
     assert.match(block, /### architecture\n- \[Overview\]\(docs\/architecture\/overview\.md\) - The big picture\.\n/)
 })
 
+test("renderIndex lists changes newest first and only the latest ones", () => {
+    const files = {}
+    for (let day = 1; day <= CHANGES_SHOWN + 2; day += 1) files[`docs/changes/2026-10-0${day}-c${day}.md`] = doc(`Change ${day}`, `Day ${day}.`)
+    const dir = project(files)
+    const block = renderIndex(collectDocs(dir))
+    const titles = [...block.matchAll(/\[Change (\d)\]/g)].map((match) => Number(match[1]))
+    assert.deepEqual(titles, [7, 6, 5, 4, 3])
+    assert.match(block, /- 2 older in `docs\/changes\/`/)
+    writeIndex(dir)
+    assert.equal(checkIndex(dir).ok, true)
+    assert.deepEqual(checkIndex(dir).missing, [])
+})
+
+test("newChange creates a dated doc from the template and refuses to overwrite", () => {
+    const dir = project({})
+    const path = newChange(dir, "coupons-at-checkout", "", "2026-12-10")
+    assert.equal(path, "docs/changes/2026-12-10-coupons-at-checkout.md")
+    const parsed = parseDoc(readFileSync(join(dir, path), "utf8"))
+    assert.equal(parsed.title, "Coupons at checkout")
+    assert.equal(parsed.updated, "2026-12-10")
+    assert.throws(() => newChange(dir, "coupons-at-checkout", "", "2026-12-10"), /already exists/)
+    assert.throws(() => newChange(dir, "Bad Slug"), /kebab-case/)
+})
+
 test("applyIndex replaces the block, appends a Docs section, or creates CLAUDE.md", () => {
     const block = `${START}\nnew\n${END}`
     assert.equal(applyIndex(`# P\n\nRules.\n\n${START}\nold\n${END}\n\nAfter.\n`, block, "p"), `# P\n\nRules.\n\n${block}\n\nAfter.\n`)
@@ -104,6 +128,7 @@ test("findStale lists docs whose sources changed after Updated", () => {
         "docs/architecture/overview.md": doc("Overview", "Big picture.").replace("Updated: 2026-10-01", "Updated: 2026-10-05"),
         "docs/ui/theming.md": doc("Theming", "Themes.").replace("Updated: 2026-10-01", "Updated: 2026-10-20"),
         "docs/guides/setup.md": "# Setup\n\n> No sources.\n",
+        "docs/changes/2026-10-01-start.md": doc("Start", "History is never stale."),
     })
     const git = (env, ...args) => execFileSync("git", args, { cwd: dir, env: { ...process.env, ...env } })
     git({}, "init", "-q", "-b", "main")

@@ -18,7 +18,7 @@ test("marketplace lists docs-keeper", () => {
 test("plugin manifest", () => {
     const manifest = JSON.parse(readFileSync(join(pluginRoot, ".claude-plugin", "plugin.json"), "utf8"))
     assert.equal(manifest.name, "docs-keeper")
-    assert.equal(manifest.version, "0.1.0")
+    assert.equal(manifest.version, "0.2.0")
 })
 
 test("skill frontmatter and references", () => {
@@ -33,4 +33,12 @@ test("categories split architecture from ui and theming", () => {
     const text = readFileSync(join(skillDir, "references", "categories.md"), "utf8")
     for (const folder of ["architecture/", "ui/", "data/", "api/", "auth/", "operations/", "decisions/", "guides/"]) assert.ok(text.includes(`\`${folder}\``), folder)
     assert.match(text, /theming/i)
+})
+
+test("categories keep business rules in domain apart from features", () => {
+    const text = readFileSync(join(skillDir, "references", "categories.md"), "utf8")
+    assert.match(text, /\| `domain\/` \| business logic/)
+    assert.match(text, /`features\/` says what the user can do/)
+    const skill = readFileSync(join(skillDir, "SKILL.md"), "utf8")
+    assert.match(skill, /docs\/domain\//)
 })

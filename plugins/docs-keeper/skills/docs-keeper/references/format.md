@@ -28,5 +28,11 @@ Then the body, in whatever shape fits the topic. Useful sections:
 
 Decision files (`docs/decisions/`) use: Context, Decision, Consequences, Alternatives.
 
+Change files (`docs/changes/<yyyy-mm-dd>-<slug>.md`, made by `docs-index.mjs change <slug>`)
+use: What changed, Why, Docs updated, Follow-ups. `Sources:` lists the paths the change
+touched. They are history: written once when the change is done, never marked stale, and the
+`CLAUDE.md` index shows only the latest five. A later change that undoes one gets its own
+file and links back.
+
 Keep it plain: short sentences, real paths, no copied code beyond a few lines when the exact
 shape matters.
