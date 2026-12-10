@@ -1,0 +1,124 @@
+# Phase: blueprint, approval and check
+
+The blueprint ("planta") is the whole change in one JSON model, drawn in the browser: the data
+(tables and columns), the backend flows, the API, and the code (files with their symbols:
+functions, classes, interfaces, traits...). The user keeps, changes or removes each piece and sees
+what else goes with it. The approved blueprint is what gets built.
+
+```
+ATELIER="${CLAUDE_PLUGIN_ROOT}/skills/atelier/scripts/atelier.mjs"
+```
+
+## 1. Create
+
+1. Read the current state first. `node "$ATELIER" plan current` prints it in the model's shape when
+   an adapter recognises the project (today: web-foundation, from the Drizzle schema, the
+   `server/api` routes, the services, `realtime.publish` and the exported symbols). Otherwise read
+   the code the change touches.
+2. `node "$ATELIER" plan new <slug> --title "..." [--mock <mock-slug>]` writes `<slug>.plan.json`,
+   `<slug>.plan.html` and its entry in `mocks.json`. With `--mock`, the mock's options become the
+   features, each linked to its option (`mockOption`).
+3. Write the model (below). Mark what exists as `same`, and only list what the change touches or
+   needs to explain.
+4. `node "$ATELIER" plan check <slug>` until it has no problems; read the warnings.
+5. `node "$ATELIER" plan diff <slug>`: what the blueprint says exists must exist, and what it
+   marks new must not.
+6. Open `<slug>.plan.html` through `node "$ATELIER" serve`, check every tab in the browser
+   (`references/mock-checklist.md`: no console errors, diagrams drawn), then send the link, the
+   screenshots and a numbered summary of the decisions in your message.
+
+## 2. The model
+
+```json
+{
+    "title": "Checkout",
+    "summary": "One or two lines on the change.",
+    "mock": "checkout",
+    "features": [{ "id": "cupoes", "label": "Cupões", "mockOption": "Cupões" }],
+    "screens": [{ "id": "checkout", "label": "Checkout", "mock": "checkout", "status": "change" }],
+    "tables": [{
+        "id": "coupons", "status": "new", "feature": "cupoes",
+        "columns": [
+            { "name": "id", "type": "int", "pk": true },
+            { "name": "code", "type": "varchar(40)", "unique": true },
+            { "name": "order_id", "type": "int", "ref": "orders.id" }
+        ],
+        "indexes": ["coupons_code_idx"]
+    }],
+    "endpoints": [{
+        "id": "POST /api/orders/:id/coupon", "status": "new", "feature": "cupoes",
+        "permission": "orders:update", "body": "{ code }", "returns": "Order",
+        "errors": ["404 coupon.not_found"], "uses": ["service:coupons.apply"]
+    }],
+    "services": [{ "id": "coupons.apply", "status": "new", "feature": "cupoes", "uses": ["table:coupons", "event:orders.updated"] }],
+    "events": [{ "id": "orders.updated", "topic": "orders:<id>", "status": "same" }],
+    "jobs": [{ "id": "coupons.expire", "schedule": "daily 03:00", "uses": ["table:coupons"] }],
+    "flows": [{ "id": "aplicar-cupao", "label": "Aplicar cupão", "feature": "cupoes", "steps": [] }],
+    "files": [{
+        "path": "server/services/coupons.ts", "action": "create", "feature": "cupoes",
+        "symbols": [{
+            "name": "applyCoupon", "kind": "function",
+            "signature": "applyCoupon(orderId: number, code: string, ctx: ServiceContext): Promise<Order>",
+            "doc": "Validates the code and applies the discount.",
+            "steps": ["Find the coupon by code", "Check it is active", "Update the order", "Publish orders.updated"],
+            "throws": ["404 coupon.not_found"],
+            "calls": ["findCoupon", "discountFor"], "types": ["Order"],
+            "for": ["service:coupons.apply"]
+        }]
+    }]
+}
+```
+
+- **Ids.** Every piece is `type:id` in decisions and links: `feature:cupoes`, `table:coupons`,
+  `column:coupons.code`, `endpoint:POST /api/orders/:id/coupon`, `service:coupons.apply`,
+  `event:orders.updated`, `job:coupons.expire`, `flow:aplicar-cupao`, `file:<path>`,
+  `symbol:<Name>` and `symbol:<Parent>.<member>`. Symbol names are unique in a blueprint.
+- **status** (`new`, `change`, `remove`, `same`; default `same`): what the change does to it.
+  Columns of a new table are new; a file's `action` (`create`, `change`, `delete`) gives its
+  status, and its symbols follow it unless they say otherwise.
+- **feature**: the piece exists for that feature. Removing the feature removes it.
+- **uses** (endpoints, services, jobs): what it needs. It falls when one of them falls.
+- **Symbols**, in the file's language (by extension: `.ts`, `.vue`, `.php`, `.py`, `.rs`...).
+  `kind` is what the language has: `interface`, `trait`, `protocol`, `class`, `struct`, `impl`,
+  `type`, `enum` (with `case` members), `function`, `handler`, `component`, `composable`, `const`,
+  and members `constructor`, `method`, `property`, `prop`, `emit`, `slot`. Write the `signature`
+  in the language's own syntax (`public function __invoke(Order $order): Order`,
+  `fn apply(&self, total: u32) -> u32`). Optional: `doc`, `steps`, `throws`, `visibility`,
+  `extends`, `implements`, `members`.
+  - `for`: the blueprint items it builds. It falls when all of them fall.
+  - `calls` and `types`, `extends`, `implements`: other symbols it uses. When one falls, this one
+    is marked to adjust, not removed. Names not in the blueprint show as external.
+  - A file falls when all its symbols fall. A file without symbols lists `implements` (item ids)
+    instead; give it a `skeleton` only when symbols cannot say it.
+- **area** (files, optional): the build area. By default it comes from the path: `dados`
+  (schema, migrations), `api` (server, routes, controllers, actions), `ui` (pages, components,
+  i18n), `partilhado` (the rest).
+- Flows: `references/flows.md`.
+
+## 3. Decisions (approval)
+
+On the page, every piece has Keep / Change (with a note) / Remove, with the impact shown before
+the click (what falls with it, what needs adjusting, which mock options turn off). The decisions
+are saved in `mocks.json` (`plans[].review`) while the page is served by `atelier.mjs serve`.
+
+1. `node "$ATELIER" plan decisions <slug>` prints them, with what fell and what to adjust. Say
+   them back in the chat in your own words. The user may also decide in the chat:
+   `plan decisions <slug> --id <id> --action remove` (`keep`, `change --note "..."`, `none`).
+   `plan impact <slug> --id <id>` says what a removal would take before it is made.
+2. `node "$ATELIER" plan resolve <slug>` takes what was removed out of the model and lists the
+   changes still to make. Edit the model for each change (and for each "adjust"), clear those
+   decisions (`--action none`), run `plan check`, and reload the page.
+3. Repeat until the user approves. Then `plan status <slug> --status aprovada`, and when there
+   is a mock, its choice must agree with the features still standing (`choice <slug>`).
+
+## 4. Build and check
+
+- `node "$ATELIER" plan briefs <slug>` prints one brief body per area: what it builds, its files
+  with every symbol, signature and step, and the user's notes. With more than one area, run the
+  crew (`references/crew.md`) with these as the briefs' task; with one, build it here.
+- During the build the blueprint is the specification. If something has to change, change the
+  blueprint first (and tell the user), then the code.
+- `node "$ATELIER" plan verify <slug>` after the merge: what the blueprint expects and is missing,
+  what should be gone and is still there. With no adapter, the checker verifies by reading
+  (mode `verify`, with the blueprint as the source). Fix until it passes, then
+  `plan status <slug> --status implementada` (and the mock's `status`).

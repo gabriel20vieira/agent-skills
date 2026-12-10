@@ -45,13 +45,15 @@ plugins/atelier/
   agents/coordinator.md, developer.md, checker.md, scribe.md     (da dev-crew)
   skills/atelier/
     SKILL.md                        a skill única (secção 4)
-    references/                     as do mock-kit e da dev-crew, mais plan.md e flows.md
-    assets/kit/                     o kit do mock-kit, mais plan.js e shell/Plan*.js
+    references/                     brief.md, mocks.md, theme-lab.md, plan.md, flows.md, crew.md (+ crew-brief.md,
+                                    crew-docs.md) e as do mock-kit (tema, cores, componentes, checklist)
+    assets/kit/                     o kit do mock-kit, mais plan.js (modelo e grafo, partilhado com o Node)
+                                    e plan-page.js (a página da planta)
     templates/                      mock.html, specimen.html, component.js, plan.html
     scripts/
       atelier.mjs                   CLI única (os comandos do mock-kit.mjs, mais plan ...)
       kit.mjs, theme.mjs, themes.mjs, serve.mjs, shots.mjs    (do mock-kit)
-      plan.mjs                      a planta: modelo, validação, impacto, diff, decisões
+      plan.mjs                      a planta em ficheiros: criar, verificar, decisões, resolve, briefs, verify
       adapters/web-foundation.mjs   estado atual a partir do template
       worktrees.mjs                 (da dev-crew)
       *.test.mjs
@@ -94,12 +96,12 @@ salta o resto; análise de um corpo grande vai direto ao modo análise da crew.
 ### 5.1 Ficheiros
 
 - `docs/mocks/<slug>.plan.json`: o modelo, escrito pelo Claude.
-- `docs/mocks/<slug>.plan.html`: página fina (bloco de cabeçalho do kit + `createPlan()`), criada
-  por `plan new`.
-- `mocks.json`: a entrada `{ file, title, kind: "plan", status, mocks: [<slugs ligados>],
-  review: { <id>: { action, note } } }`. O índice mostra plantas e mocks juntas.
-- `docs/mocks/_kit/current.json`: o estado atual do projeto (secção 6), partilhado por todas as
-  plantas.
+- `docs/mocks/<slug>.plan.html`: página fina (bloco de cabeçalho do kit + `_kit/plan-page.js`),
+  criada por `plan new` (`plan page <slug>` reescreve-a).
+- `mocks.json`: uma lista `plans` ao lado de `mocks`, com `{ file, model, title, date, status,
+  mock, review: { <id>: { action, note } } }`. O índice mostra plantas e mocks juntas, nos mesmos
+  separadores.
+- O estado atual do projeto (secção 6) não se guarda: o adaptador lê-o de cada vez.
 
 ### 5.2 Modelo
 
@@ -218,12 +220,12 @@ Clicar num item (em qualquer vista) abre o painel: detalhes, "usado por" e "usa"
   Remover a funcionalidade na planta desliga e marca a opção na mock; a escolha da mock (opções
   ligadas) aparece na planta.
 - **No chat:** `plan decisions <slug>` lista o que o utilizador decidiu; o Claude atualiza o
-  modelo, limpa as decisões tratadas (`plan resolve <slug> <id...>`) e volta a mostrar. Ciclo
+  modelo, aplica as remoções (`plan resolve <slug>`), trata as alterações e limpa-as (`plan decisions <slug> --id <id> --action none`) e volta a mostrar. Ciclo
   igual ao das variantes.
 
 ## 6. Estado atual e adaptador
 
-- `plan current` escreve `_kit/current.json` (mesmo modelo, tudo `same`).
+- `plan current` imprime o estado atual no modelo da planta.
 - **Adaptador `web-foundation`** (deteta `server/db/schema/` e `shared/utils/permissions.ts`):
   tabelas e colunas de `mysqlTable(...)` (tipos, `primaryKey`, `references`, `index`),
   endpoints dos nomes de ficheiro em `server/api/**` (`index.post.ts`, `[id].patch.ts`),
@@ -231,8 +233,8 @@ Clicar num item (em qualquer vista) abre o painel: detalhes, "usado por" e "usa"
   interfaces, tipos, com a assinatura da linha), eventos de `realtime.publish`,
   recursos e ações da matriz de permissões. Leitura por expressões regulares, sem dependências;
   o que não percebe fica de fora e é dito.
-- **Outros projetos:** o modo análise da crew lê o código e escreve `current.json`; `plan check`
-  valida-o.
+- **Outros projetos:** sem adaptador, o Claude lê o código para escrever a planta, e `plan verify`
+  passa para um checker em modo `verify`.
 - Com estado atual, a vista Dados mostra as tabelas existentes que a planta toca, e o Mapa pode
   mostrar o projeto inteiro esbatido à volta da planta.
 
@@ -240,13 +242,16 @@ Clicar num item (em qualquer vista) abre o painel: detalhes, "usado por" e "usa"
 
 `atelier.mjs plan ...`:
 
-- `plan new <slug> --title "…" [--mocks a,b]`: cria o `.plan.json` mínimo e a página, regista.
+- `plan new <slug> --title "…" [--mock <slug>]`: cria o `.plan.json` mínimo (as opções da mock
+  viram funcionalidades) e a página, regista.
 - `plan check [<slug>]`: valida o modelo (ids únicos, referências que existem, `status`
   válidos, ficheiros com `implements`, fluxos com nós conhecidos); entra no `check` geral.
-- `plan current`: escreve `_kit/current.json` com o adaptador.
+- `plan current`: imprime o estado atual com o adaptador.
 - `plan diff <slug>`: planta contra estado atual.
-- `plan impact <slug> <id>`: o que cai com a remoção.
-- `plan decisions <slug>` e `plan resolve <slug> <id...>`.
+- `plan impact <slug> --id <id>`: o que cai com a remoção.
+- `plan decisions <slug> [--id <id> --action keep|change|remove|none --note "…"]` e
+  `plan resolve <slug>`.
+- `plan status <slug> --status <estado>` e `plan page <slug>`.
 - `plan briefs <slug>`: as áreas e um brief por área para a construção (secção 8).
 - `plan verify <slug>`: depois da construção, o que da planta não está no código (com o
   adaptador, ou a lista para um checker).
