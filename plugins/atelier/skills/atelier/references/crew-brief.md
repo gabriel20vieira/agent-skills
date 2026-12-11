@@ -1,7 +1,7 @@
 # Briefs
 
 Every agent in the crew gets a closed brief: enough to finish without asking, and nothing
-that invites it to wander. The launcher writes it; the agent's last message answers its
+that invites it to wander. The coordinator (the chat) writes it; the agent's last message answers its
 `Return` line, and that report is the only record of what the agent did.
 
 ## Format
@@ -12,7 +12,6 @@ Mode: code | analysis
 Model: <the model this agent runs on, from crew.models; also passed as the Agent tool's model>
 Checker model: <model for the checkers this agent may launch>
 Worktree: <absolute path>                      (code)
-Branch: <area branch>                          (code, coordinator only)
 Files you may touch: <list>                    (code)
 Files you must not touch: all others           (code)
 Inputs: <what to read: paths, globs, documents, URLs>   (analysis)
@@ -22,7 +21,6 @@ Done when: <verifiable criteria>
 Check: <exact commands>                        (code)
 Skills: <skills to load with the Skill tool first, or none>
 Read first: <doc paths, or none>
-Quota: up to <n> developer at once             (coordinator only)
 Return: <shape of the final report>
 ```
 
@@ -32,39 +30,15 @@ findings files and their inputs, and `Return:`.
 
 ## Models and limits
 
-Models come from `crew.models` in the project's `docs/settings.md`; the launcher writes the
-role's model in the brief and passes it as the Agent tool's `model`, so the agent file's
-default is only a fallback. Limits come from `crew.limits`. Each launcher keeps its own list
-of the agents it launched and counts only those: the principal counts coordinators and
-developers it launched against their limits, each coordinator counts its developers against
-its quota, and each developer runs one checker at a time. Nothing is shared between
-launchers, so there is nothing to read or lock.
+Models come from `crew.models` in the project's `docs/settings.md`; the coordinator writes
+the role's model in the brief and passes it as the Agent tool's `model`, so the agent file's
+default is only a fallback. Limits come from `crew.limits`: the coordinator keeps its own list
+of the developers and checkers it launched and counts them against their limits, and each
+developer runs one checker at a time. Nothing is shared, so there is nothing to read or lock.
 
 ## Examples
 
-Principal to a coordinator (`code`):
-
-```
-Task: Area "api" - add CSV export of notes
-Mode: code
-Model: opus
-Checker model: haiku
-Worktree: D:/work/notes-app-crew/20261017-1405-notes-export/api
-Branch: crew/20261017-1405-notes-export/api
-Pieces:
-  1. GET /api/notes/export returns the user's notes as CSV
-  2. API test for export (empty list, two notes, no permission)
-Files you may touch: server/api/notes/**, server/services/notes.ts, tests/api/notes-export.test.ts
-Files you must not touch: all others
-Done when: both pieces committed on the area branch, check passes
-Check: npm run check && npm run test:api
-Skills: web-foundation, web-crud-resource
-Read first: CLAUDE.md, docs/superpowers/specs/2026-09-19-website-foundation-design.md
-Quota: up to 2 developer at once
-Return: Task, Mode, Branch, Pieces (accepted <commit> | unresolved <why>), Files touched, Decisions, Risks
-```
-
-Coordinator to a developer (`code`):
+Coordinator to a developer (`code`, one piece of area "api"):
 
 ```
 Task: GET /api/notes/export returns the user's notes as CSV (id, title, updatedAt)
@@ -81,7 +55,7 @@ Read first: CLAUDE.md
 Return: files changed, tests added, last check result (PASS/FAIL + failures), rounds, decisions
 ```
 
-Principal to a developer (`analysis`, one slice, no coordinator needed):
+Coordinator to a developer (`analysis`, one slice):
 
 ```
 Task: How does the server enforce permissions on write handlers?
@@ -106,7 +80,7 @@ Check: npm run check
 Return: PASS, or FAIL with file:line: message lines
 ```
 
-Principal to a checker (`verify`):
+Coordinator to a checker (`verify`):
 
 ```
 Mode: verify
@@ -116,7 +90,7 @@ Inputs: server/api/**, server/utils/permissions.ts, shared/utils/permissions.ts
 Return: one line per claim (confirmed | wrong | unsupported), then Contradictions and Gaps
 ```
 
-Principal to a scribe:
+Coordinator to a scribe:
 
 ```
 Task: Record the plan of run 20261017-1405-notes-export

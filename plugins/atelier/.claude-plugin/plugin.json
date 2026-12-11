@@ -1,6 +1,6 @@
 {
     "name": "atelier",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "See a change whole before building it, then build exactly that: interactive mocks (one HTML file each, Vue 3 + Tailwind by CDN, no build, always white, a growing component library, screenshots), themes tried live, and a blueprint in the browser of the data, backend flows, API and code symbols (functions, classes, interfaces, traits...) where each piece is kept, changed or removed with its impact shown. The approved blueprint becomes the briefs of a crew of subagents (plan and review on Opus, develop on Sonnet, check on Haiku, git worktrees per area), and the build is checked against it.",
     "author": {
         "name": "Gabriel Vieira",

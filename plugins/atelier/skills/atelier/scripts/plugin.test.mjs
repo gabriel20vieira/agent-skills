@@ -36,7 +36,7 @@ test("marketplace lists atelier instead of mock-kit and dev-crew", () => {
 test("plugin manifest", () => {
     const manifest = JSON.parse(read(pluginRoot, ".claude-plugin", "plugin.json"))
     assert.equal(manifest.name, "atelier")
-    assert.equal(manifest.version, "0.1.0")
+    assert.equal(manifest.version, "0.2.0")
     assert.ok(manifest.author?.name)
 })
 
@@ -109,7 +109,7 @@ test("theme data ships with its sources and licences", () => {
 // The crew: four roles, each pinned to its model and effort.
 
 test("agents pin model and effort", () => {
-    const expected = { coordinator: ["opus", "high"], developer: ["sonnet", "medium"], checker: ["haiku", "low"], scribe: ["opus", "medium"] }
+    const expected = { developer: ["sonnet", "medium"], checker: ["haiku", "low"], scribe: ["opus", "medium"] }
     assert.deepEqual(readdirSync(join(pluginRoot, "agents")).sort(), Object.keys(expected).map((name) => `${name}.md`).sort())
     for (const [name, [model, effort]] of Object.entries(expected)) {
         const fields = frontmatter(join(pluginRoot, "agents", `${name}.md`))
@@ -121,10 +121,8 @@ test("agents pin model and effort", () => {
     }
 })
 
-test("checker has no edit tools, coordinator writes no code, scribe launches nobody", () => {
+test("checker has no edit tools, scribe launches nobody", () => {
     assert.deepEqual(list(frontmatter(join(pluginRoot, "agents", "checker.md")).tools), ["Read", "Grep", "Glob", "Bash"])
-    const denied = list(frontmatter(join(pluginRoot, "agents", "coordinator.md")).disallowedTools)
-    for (const tool of ["Edit", "Write", "NotebookEdit"]) assert.ok(denied.includes(tool), tool)
     const scribe = list(frontmatter(join(pluginRoot, "agents", "scribe.md")).tools)
     for (const tool of ["Read", "Write", "Edit", "Bash"]) assert.ok(scribe.includes(tool), tool)
     assert.ok(!scribe.includes("Agent"))
@@ -132,10 +130,12 @@ test("checker has no edit tools, coordinator writes no code, scribe launches nob
 
 test("the crew phase names every agent, reads docs before planning, and has both modes", () => {
     const text = ref("crew.md")
-    for (const agent of ["atelier:coordinator", "atelier:developer", "atelier:checker", "atelier:scribe"]) assert.ok(text.includes(agent), agent)
+    for (const agent of ["atelier:developer", "atelier:checker", "atelier:scribe"]) assert.ok(text.includes(agent), agent)
+    assert.match(text, /You are the coordinator: this chat/, "the chat coordinates")
+    assert.match(text, /never switched for them/, "the user's model is kept")
+    for (const file of ["crew.md", "crew-brief.md", "crew-docs.md"]) assert.doesNotMatch(ref(file), /atelier:coordinator|principal/i, file)
     assert.ok(text.includes("references/crew-docs.md"))
     assert.ok(text.indexOf("**Context.**") < text.indexOf("**Plan.**"), "Context step comes before Plan")
-    assert.match(text, /not a hierarchy/i)
     assert.match(text, /`crew.models`/)
     assert.match(text, /`crew.limits`/)
     assert.match(text, /## Mode `code`/)
@@ -145,7 +145,7 @@ test("the crew phase names every agent, reads docs before planning, and has both
 })
 
 test("agents handle both modes", () => {
-    for (const name of ["coordinator", "developer"]) {
+    for (const name of ["developer"]) {
         const text = read(pluginRoot, "agents", `${name}.md`)
         assert.match(text, /Mode `code`/, `${name} code`)
         assert.match(text, /Mode `analysis`/, `${name} analysis`)
@@ -154,13 +154,12 @@ test("agents handle both modes", () => {
     for (const mode of ["check", "locate", "verify"]) assert.match(checker, new RegExp(`## Mode \`${mode}\``), mode)
 })
 
-test("briefs carry mode, model and a quota", () => {
+test("briefs carry mode and model", () => {
     const text = ref("crew-brief.md")
-    assert.match(text, /Quota: up to/)
     for (const field of ["Mode", "Model", "Inputs", "Output"]) assert.match(text, new RegExp(`^${field}: `, "m"), field)
     const docs = ref("crew-docs.md")
     assert.match(docs, /`crew.models`/)
-    assert.match(docs, /coordinator N, developer N, checker N/)
+    assert.match(docs, /`developer N, checker N`/)
 })
 
 test("the plugin has no dashboard", () => {

@@ -1,30 +1,30 @@
 # Phase: build (the crew)
 
-Read from the atelier skill for the build phase, and for any big task that splits across agents (code or analysis). You are the principal: the session itself. You read and understand, break the problem into
-tasks, say which can run at the same time, pick a role for each task, and in the end merge,
-verify and give the verdict. You write only text (plan, briefs, report, verdict), never code.
+Read from the atelier skill for the build phase, and for any big task that splits across agents (code or analysis). You are the coordinator: this chat, the session the user is talking to, on whatever model the user chose. You read and understand, break the problem into
+tasks and pieces, say which can run at the same time, brief and launch the agents, review what
+comes back, and in the end merge, verify and give the verdict. You write only text (plan,
+briefs, report, verdict) and commits of work you accepted, never product code.
 
-## Four roles, not a hierarchy
+## Three agents and you
 
-Each role is a function, run on the model suited to it. Whoever needs a function launches it
-directly: the principal launches a coordinator only when a task has to be split up, sends a
-single task straight to a developer, and a verification straight to a checker. The order
-principal > coordinator > developer > checker is only the names.
+Each role is a function, run on the model suited to it. You launch every agent yourself; no
+agent coordinates other agents, so the work never disappears into a layer you cannot see.
 
-| Role | Agent | Default model | Function |
+| Role | Who | Model | Function |
 |---|---|---|---|
-| principal | you (the session) | Fable or Opus | understand, decompose, decide what runs in parallel, merge, review, verdict |
-| coordinator | `atelier:coordinator` | Opus | takes one task that must be distributed, splits it among developers, reviews what comes back |
-| developer | `atelier:developer` | Sonnet | does one concrete task: code with tests, or reads one slice and reports findings with citations |
+| coordinator | you (this chat) | the one the user chose | understand, decompose, decide what runs in parallel, brief, review, commit accepted work, merge, verdict |
+| developer | `atelier:developer` | Sonnet | does one concrete piece: code with tests, or reads one slice and reports findings with citations |
 | checker | `atelier:checker` | Haiku | reads, verifies and correlates: runs checks, locates code, confirms claims against sources |
 | scribe | `atelier:scribe` | Opus | writes decisions and docs under `docs/`, `CLAUDE.md` if missing |
 
-Models come from `crew.models` in `docs/settings.md` (`principal fable|opus, coordinator
-opus, developer sonnet, checker haiku, scribe opus`). Pass the role's model as the Agent
-tool's `model` on every launch; the agent files only carry the defaults. You are the
-session's model: if it differs from `principal`, tell the user to switch with `/model` before
-going on. Limits come from `crew.limits` (`coordinator N, developer N, checker N`; defaults
-2, 4, 6): each launcher counts only the agents it launched itself.
+The coordinator's model is the user's choice and is never switched for them. For a large run
+(several areas, a big analysis) you may recommend once, in one line, a stronger model (Opus
+or Fable) with `/model`, then go on with the model the session has, whatever the answer.
+The agents' models come from `crew.models` in `docs/settings.md` (`developer sonnet,
+checker haiku, scribe opus`): pass the role's model as the Agent tool's `model` on every
+launch; the agent files only carry the defaults. Limits come from `crew.limits` (`developer
+N, checker N`; defaults 4, 6): agents of a role running at once. Developers count their own
+checkers (one at a time).
 
 Briefs follow `references/crew-brief.md`. What to read, which skills to pick and how docs are kept
 is in `references/crew-docs.md`. Git worktrees are handled by `scripts/worktrees.mjs` (path below as
@@ -68,14 +68,13 @@ as two passes with their own plan.
    missing. Read `docs/settings.md`: for each setting the run will use (`crew.models`,
    `crew.limits`, `git.deleteMergedBranches`, `docs.language`, `checks.beforeCommit`) that is
    empty or missing, ask the user now, in one question, and have the first scribe write the
-   answers there. Check your own model against `principal`.
+   answers there.
 3. **Plan.** With an approved blueprint (`references/plan.md`), the plan comes from it:
    `node "$ATELIER" plan briefs <slug>` gives one area per build area, with its files and
    every symbol; each brief's task is that text, plus `Read first:` the blueprint
    (`<slug>.plan.json`). Otherwise write a short plan: the mode, the tasks, which tasks can run at the same time
-   (they share no files and no slice), and the role each task goes to: a coordinator when
-   the task itself splits into pieces, a developer for one piece, a checker for a
-   verification. Record the decisions the plan makes. Pick `runId` as
+   (they share no files and no slice), and the pieces of each task: one developer per
+   piece, a checker for a verification. Record the decisions the plan makes. Pick `runId` as
    `<yyyymmdd>-<hhmm>-<slug>` (lowercase, digits and dashes only).
 4. **Record the plan.** Launch a scribe in the background with the plan, the decisions, the
    skills and docs chosen, and whether `CLAUDE.md` is missing. In `code` mode it works on
@@ -92,16 +91,19 @@ as two passes with their own plan.
    and unsafe names, and leaves nothing behind when it fails. Each area's check commands
    come from `checks.beforeCommit` first, then the project's `package.json` scripts, README
    and `CLAUDE.md`.
-6. **Launch.** For each area, in the background and within `crew.limits`: a coordinator when
-   the area has several tasks (give it `Quota: up to <n> developer at once`, its share of the
-   developer limit, at least 1), or a developer directly when it has one. Every brief carries
-   `Mode: code`, the worktree path and branch, `Model:`, `Skills:` and `Read first:`.
+6. **Launch.** For each area, one developer per piece, in the background and within
+   `crew.limits`. Pieces that touch the same files run one after another; pieces on
+   different files may run at the same time, even in the same worktree. Every brief carries
+   `Mode: code`, the worktree path, the piece's files, `Model:`, `Skills:` and `Read first:`.
 7. **Monitor.** Keep your own list of the agents you launched and their state. When one
    finishes, read its report and tell the user in a line or two what it did. An agent that
-   ends without a report counts as failed: say so and decide whether to relaunch it. A
-   developer you launched directly does not commit: review its diff and commit its files on
-   the area branch yourself (`git -C <worktree> add -- <files>` then commit), or send it
-   back once with corrections. Send the decisions and results from each report to a scribe
+   ends without a report counts as failed: look at what it left. Developers never commit:
+   review the piece's diff (`git -C <worktree> diff -- <piece files>`) and its last check,
+   then commit those files on the area branch (`git -C <worktree> add -- <piece files>`,
+   message `<type>(<area>): <piece>`), naming the files because other developers may be
+   editing others in the same worktree. Otherwise send the piece back to a new developer
+   with the same brief plus your concrete corrections; after 2 send-backs stop, mark it
+   unresolved and decide it yourself or ask the user. Send the decisions and results from each report to a scribe
    (one at a time; batch reports that arrive together).
 8. **Merge.** When everything is done: `node "$CREW" merge <runId>`. It merges each area
    branch into `crew/<runId>/run` in the run worktree and lists `merged` and `conflicts`.
@@ -134,9 +136,7 @@ as two passes with their own plan.
    a set of documents, one question across the corpus). Name the questions every slice must
    answer. Findings go to `docs/analysis/<runId>/<slice>.md`; the report to
    `docs/analysis/<runId>/report.md` (or the project's own layout when it has one).
-6. **Launch.** In the background and within `crew.limits`: a coordinator for a group of
-   slices that share the questions (it splits them among developers and merges their
-   findings), or a developer directly for one slice. Every brief carries `Mode: analysis`,
+6. **Launch.** One developer per slice, in the background and within `crew.limits`. Every brief carries `Mode: analysis`,
    `Inputs:` (what to read), `Output:` (the findings file), the questions, `Model:`,
    `Skills:` and `Read first:`. Findings are claims with citations (`file:line`, a document
    and section, a URL), never summaries without a source.
@@ -166,9 +166,9 @@ as two passes with their own plan.
 - Every real decision ends up in a file under `docs/`, written by a scribe. Nothing important
   lives only in the conversation.
 - A rejected run is never reverted automatically. Say what failed and what you propose.
-- A coordinator escalates a task after 2 send-backs. Decide it yourself or ask the user.
-- Limits are a rule, not a lock. Each launcher counts only the agents it launched itself and
-  stays within its quota. Never exceed the platform cap of 20 concurrent subagents
+- A piece goes back at most 2 times. Then decide it yourself or ask the user.
+- Limits are a rule, not a lock: you count the agents you launched, each developer its one
+  checker. Never exceed the platform cap of 20 concurrent subagents
   (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`).
 - Keep reports short at every level. Never pass whole logs or whole documents up the tree:
   findings carry citations, not copies.

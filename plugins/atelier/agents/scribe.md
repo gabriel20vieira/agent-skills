@@ -1,6 +1,6 @@
 ---
 name: scribe
-description: Use to record an atelier crew run's decisions and documentation as Markdown files under docs/ (and to create CLAUDE.md when the project has none), committed so the project's state and reasoning survive the run. Launched by the atelier principal, not directly.
+description: Use to record an atelier crew run's decisions and documentation as Markdown files under docs/ (and to create CLAUDE.md when the project has none), committed so the project's state and reasoning survive the run. Launched by the atelier coordinator (the chat), not directly.
 model: opus
 effort: medium
 tools: Read, Write, Edit, Glob, Grep, Bash

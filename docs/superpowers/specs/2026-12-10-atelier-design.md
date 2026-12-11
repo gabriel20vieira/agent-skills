@@ -36,13 +36,18 @@ ela.
    mapa, painéis e decisões em Vue.
 6. **Construção:** a crew quando a planta tem mais de uma área; uma só área é feita na sessão
    (ou por um developer com brief).
+7. **O chat é o coordenador** (2026-12-11). A sessão com que o utilizador fala divide o
+   trabalho, lança os developers, revê e faz os commits do que aceita, no modelo que o
+   utilizador escolheu. Pode recomendar uma vez um modelo mais forte (`/model`), nunca o troca.
+   O agente `atelier:coordinator` sai; ficam `developer`, `checker` e `scribe`, e
+   `crew.models`/`crew.limits` deixam de ter `principal` e `coordinator`.
 
 ## 3. Plugin e migração
 
 ```
 plugins/atelier/
   .claude-plugin/plugin.json        name "atelier", version 0.1.0
-  agents/coordinator.md, developer.md, checker.md, scribe.md     (da dev-crew)
+  agents/developer.md, checker.md, scribe.md     (da dev-crew; o coordenador é o chat)
   skills/atelier/
     SKILL.md                        a skill única (secção 4)
     references/                     brief.md, mocks.md, theme-lab.md, plan.md, flows.md, crew.md (+ crew-brief.md,
