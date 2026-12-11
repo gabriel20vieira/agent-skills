@@ -22,7 +22,7 @@ alone. For example:
   `server/services` and a `/_ws` hub): `web-foundation` for the rules, plus the specific
   `web-*` skill for the change (`web-crud-resource`, `web-realtime-event`, `web-theme`, ...).
 - Process skills the user has installed (test-driven development, debugging, verification)
-  apply to developers and coordinators on every task.
+  apply to every developer on every task.
 - Skills for other stacks or other kinds of work stay out.
 
 Write the choice into the plan and the run doc: `Skills:` (names) and `Read first:` (doc
@@ -32,13 +32,12 @@ each listed skill with the Skill tool before they start.
 ## During the run: the scribe
 
 Decisions and docs are written by a `atelier:scribe` (Opus by default), launched by the
-principal in the background. Never two scribes at once: they share the run worktree. Launch one:
+coordinator (the chat) in the background. Never two scribes at once: they share the run worktree. Launch one:
 
 1. **After the plan:** the run doc (goal, areas, skills, docs read), one decision file per
    real decision in the plan (an approach chosen over another, a constraint accepted), and
    `CLAUDE.md` if the project has none.
-2. **After each coordinator report:** the decisions it lists and the area's result in the run
-   doc. Batch reports that arrive close together into one scribe.
+2. **After each area is done:** the decisions taken and the area's result in the run doc. Batch reports that arrive close together into one scribe.
 3. **At the end, before cleanup:** the checks, the verdict, open items, and the docs index.
 
 In `code` mode the scribe commits on the run branch, in the run worktree
@@ -56,8 +55,8 @@ value is followed without asking. The crew uses:
 
 | Setting | Options | Used in |
 | --- | --- | --- |
-| `crew.models` | `principal fable|opus, coordinator opus, developer sonnet, checker haiku, scribe opus` | every launch: the model passed to the Agent tool; the principal checks its own against it |
-| `crew.limits` | `coordinator N, developer N, checker N` | every launch: agents of a role at once, per launcher |
+| `crew.models` | `developer sonnet, checker haiku, scribe opus` | every launch: the model passed to the Agent tool (the coordinator is the chat, on the user's model) |
+| `crew.limits` | `developer N, checker N` | every launch: agents of a role running at once |
 | `git.deleteMergedBranches` | `yes`, `no`, `ask` | code steps 12 and 14: delete merged branches locally and on `origin` |
 | `docs.language` | `en-US`, `pt-PT`, ... | language of the docs the scribe writes, and of findings and reports |
 | `git.baseBranch` | branch name | step 1: the run should start from it |

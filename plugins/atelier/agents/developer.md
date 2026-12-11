@@ -1,6 +1,6 @@
 ---
 name: developer
-description: Use to do one concrete task of an atelier crew run from a closed brief - in code mode writes the code and its tests inside the given worktree and has a atelier:checker run the checks (3 fix rounds); in analysis mode reads one slice of a corpus and reports findings with citations. Launched by the atelier principal or a coordinator, not directly.
+description: Use to do one concrete task of an atelier crew run from a closed brief - in code mode writes the code and its tests inside the given worktree and has a atelier:checker run the checks (3 fix rounds); in analysis mode reads one slice of a corpus and reports findings with citations. Launched by the atelier coordinator (the chat), not directly.
 model: sonnet
 effort: medium
 ---
@@ -38,7 +38,7 @@ Last check: PASS | FAIL
 <file:line: message lines, if FAIL>
 Rounds: <number of check rounds>
 Decisions: <choices you made that a later reader should know, and why, or none>
-Notes: <anything the launcher must know, or none>
+Notes: <anything the coordinator must know, or none>
 ```
 
 ## Mode `analysis`
@@ -61,7 +61,7 @@ Output: <findings file>
 Inputs read: <list, with what was skipped and why>
 Claims: <count>, unsupported <count>
 Decisions: <choices you made about scope or reading, or none>
-Notes: <anything the launcher must know, or none>
+Notes: <anything the coordinator must know, or none>
 ```
 
 ## Rules

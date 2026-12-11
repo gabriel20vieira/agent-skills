@@ -13,7 +13,7 @@ O nome não pode ser `agent-skills`, que está reservado para os marketplaces da
 | Plugin | Onde | O que traz |
 |---|---|---|
 | `web-foundation` | raiz do repo | o template Nuxt 4 em `templates/nuxt-base/`, os módulos opcionais em `modules/` e as skills `web-*` em `skills/` |
-| `atelier` | `plugins/atelier/` | uma skill `atelier` por fases (brief, ecrãs, tema, planta, aprovação, construção, conferência); o kit para o browser (Vue 3, Tailwind, Lucide e Mermaid por CDN), o shell de componentes, a página da planta, os dados de temas; `atelier.mjs` (mocks, temas e `plan`), o adaptador web-foundation; quatro agentes (`coordinator`, `developer`, `checker`, `scribe`) e `worktrees.mjs` |
+| `atelier` | `plugins/atelier/` | uma skill `atelier` por fases (brief, ecrãs, tema, planta, aprovação, construção, conferência); o kit para o browser (Vue 3, Tailwind, Lucide e Mermaid por CDN), o shell de componentes, a página da planta, os dados de temas; `atelier.mjs` (mocks, temas e `plan`), o adaptador web-foundation; três agentes (`developer`, `checker`, `scribe`), com o chat como coordenador, e `worktrees.mjs` |
 | `docs-keeper` | `plugins/docs-keeper/` | a skill `docs-keeper`, as categorias e o formato dos docs, e `docs-index.mjs` |
 | `concluir` | `plugins/concluir/` | a skill `concluir`: a sessão coordenadora recolhe os forks, confirma com o utilizador o que está feito, revê, junta na branch de integração, corre a suite completa, faz push, abre o PR e limpa forks, worktrees e branches |
 

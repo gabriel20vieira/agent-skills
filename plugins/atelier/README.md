@@ -54,12 +54,13 @@ the real code.
 ## The crew
 
 For a build with more than one area (or any big task that splits, including analysing a large
-body of code or docs), a crew of subagents, each role on the model suited to it:
+body of code or docs), a crew of subagents, each role on the model suited to it. The chat you are talking to is
+the coordinator, on the model you chose; for a large run it may recommend a stronger one
+once, never switch it:
 
 | Role | Agent | Default model | Function |
 |---|---|---|---|
-| principal | your session | Fable or Opus | understand, decompose, decide what runs in parallel, merge, review, verdict |
-| coordinator | `atelier:coordinator` | Opus | takes one task that must be distributed, splits it among developers, reviews what comes back |
+| coordinator | this chat | the one you chose | understand, decompose, decide what runs in parallel, brief, review, commit accepted work, merge, verdict |
 | developer | `atelier:developer` | Sonnet | one concrete task: code with tests, or one slice of a corpus read and reported with citations |
 | checker | `atelier:checker` | Haiku | runs checks, locates code, confirms claims against sources |
 | scribe | `atelier:scribe` | Opus | writes every decision and the run log to `docs/*.md`; creates `CLAUDE.md` if missing |
@@ -68,8 +69,8 @@ In `code` mode each area works in its own git worktree and branch (`crew/<runId>
 merged into `crew/<runId>/run`; the crew never pushes, opens PRs or merges into your branch.
 Models and limits are `crew.models` and `crew.limits` in the project's `docs/settings.md`;
 merged branches are deleted according to `git.deleteMergedBranches`. Claude Code caps
-concurrent subagents at 20 (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`) and nesting at 3 levels
-(`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`), which the crew needs.
+concurrent subagents at 20 (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`); the crew nests two
+levels (developer, then its checker).
 
 ## Install
 
