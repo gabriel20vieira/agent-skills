@@ -1,0 +1,72 @@
+# Plano — atelier nos projetos reais
+
+> Plano de implementação da spec «atelier nos projetos reais»: perfil do projeto, adaptador nuxt-drizzle, planta com âmbito, cifra, migrações e permissões, regras na conferência, estados e componentes, e a crew com checks, instalação, branch e `--env` do perfil.
+
+Updated: 2026-12-12
+
+Spec: `docs/superpowers/specs/2026-12-12-atelier-projetos-reais-design.md`. Quatro fases pela
+ordem aprovada; cada uma termina com a suite verde, os docs atualizados, uma entrada em
+`docs/changes/` e a verificação nos três projetos (só leitura, numa cópia quando escreve).
+
+Caminhos relativos a `plugins/atelier/skills/atelier/`.
+
+## Fase 1 — Perfil e adaptador (feita, 2026-12-12)
+
+1. **Áreas em inglês.** `assets/kit/plan.js`: `AREA_RULES` passa a `data`, `api`, `ui`,
+   `shared`; `AREA_ALIASES` aceita `dados` e `partilhado` num `file.area`. Testes de
+   `plan.test.mjs` atualizados; `references/plan.md` com os nomes novos.
+2. **Adaptador `nuxt-drizzle`** (`scripts/adapters/nuxt-drizzle.mjs`), guiado por um perfil:
+   - `detect(root)`: `nuxt.config.*` e `drizzle.config.*`.
+   - `readTables(root, profile)`: ficheiros ou pastas de `profile.schema`, `mysqlTable`,
+     `pgTable` e `sqliteTable`, qualquer indentação; colunas com `encrypted` (tipos de
+     `profile.encryption.types`); `scope: "tenant"` quando a tabela tem `profile.tenant.column`;
+     índices únicos do terceiro argumento (`uniqueIndex(...).on(t.a, t.b)`).
+   - `readEndpoints(root, profile)`: rotas com parâmetros aninhados; por handler, a permissão
+     (`assertPermission(..., "rec", "acao")` ou um guarda do perfil com `(event, "rec", "acao")`)
+     e o âmbito (rota sob `:routeParam` ou chamada a um guarda de âmbito).
+   - `readLogic` (ficheiros das pastas `profile.logic` como `services`), `readResources` e
+     `readRoles` (do ficheiro de permissões), `readMigrations`, `readFiles` (símbolos).
+   - `currentState(root, profile)`.
+3. **`web-foundation` como perfil.** `adapters/web-foundation.mjs` mantém `detect` e as funções
+   exportadas (os testes usam-nas), passa a delegar no `nuxt-drizzle` com `PROFILE` (pastas do
+   template) e junta os eventos de realtime.
+4. **Perfil do projeto** (`scripts/project.mjs`):
+   - `detectProfile(root)`: adaptador; package manager pelo lockfile (bun > pnpm > yarn > npm) e
+     `install`; checks pelos scripts do `package.json` (`typecheck`, `lint`, `test`, `build`),
+     com `nuxi typecheck` quando não há script; schema e dialeto do `drizzle.config.*`; pastas de
+     lógica; âmbito pela coluna `*_id` com FK para a mesma tabela em mais tabelas, parâmetro de
+     rota e guardas; ficheiro de permissões e papéis; tipos cifrados importados no schema e lista
+     do backup (`TABLES`); migrações (`push+sql`, `drizzle-kit`, `push` ou `none`); componentes
+     (pasta, prefixo mais comum, pasta `ui`); porta da app do `.claude/launch.json`; regras por
+     omissão conforme o que foi detetado.
+   - `readProfile`, `writeProfile` em `<dir>/project.json`; o perfil escrito ganha à deteção.
+   - `ensureLaunch(root, profile)`: entradas `mocks` e `app` no `.claude/launch.json` quando
+     faltam, sem tocar nas outras.
+5. **Ligação.** `plan.mjs` `currentState({ root, dir })` usa o perfil (escrito ou detetado) e o
+   adaptador dele. `atelier.mjs`: `project detect` (imprime), `project write` (grava, mantendo o
+   que já existe), e `init` grava o perfil e as entradas do `launch.json` quando faltam.
+6. **Testes:** `project.test.mjs` (deteção sobre projetos mínimos: bun e npm, schema em ficheiro
+   e em pasta, âmbito, permissões, cifra, migrações SQL, componentes, `launch.json`) e
+   `adapter.test.mjs` (`nuxt-drizzle` sobre um projeto mínimo; o template continua reconhecido e
+   com o mesmo estado).
+7. **Docs:** `references/plan.md` (perfil, `project detect|write`), `README.md`, spec, entrada em
+   `docs/changes/`.
+8. **Verificação** nos três projetos: `project detect` e `plan current` (só leitura); comparar
+   com o levantamento da spec.
+
+## Fase 2 — Planta e regras
+
+`scope`, `encrypted`/`lookup`, `migrations[]` e `roles[]` no modelo (`validatePlan`, impacto,
+`diffPlan`, `verifyPlan`); matriz papel × recurso × ação no adaptador; vista Permissões na página;
+regras da secção 7 da spec no `plan check` e no `plan verify`; regras de texto nos briefs.
+
+## Fase 3 — Estados, sequências, componentes e temas
+
+`tables[].states` com diagrama de estados na página; `sequences[]`; mapa de componentes
+(`components.prefix`) nas mocks e nos briefs da área `ui`; `theme.map` no `theme export`.
+
+## Fase 4 — Crew
+
+Checks e `install` do perfil no `crew.md` e no `worktrees.mjs start`; branch de partida
+`git.integrationBranch`; `worktrees.mjs start --env <ficheiro...>` copia para cada worktree e o
+`cleanup` apaga; testes no `worktrees.test.mjs`.

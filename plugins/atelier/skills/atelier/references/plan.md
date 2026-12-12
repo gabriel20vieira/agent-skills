@@ -11,10 +11,21 @@ ATELIER="${CLAUDE_PLUGIN_ROOT}/skills/atelier/scripts/atelier.mjs"
 
 ## 1. Create
 
-1. Read the current state first. `node "$ATELIER" plan current` prints it in the model's shape when
-   an adapter recognises the project (today: web-foundation, from the Drizzle schema, the
-   `server/api` routes, the services, `realtime.publish` and the exported symbols). Otherwise read
-   the code the change touches.
+0. **The project's profile.** `<mocks>/project.json` says how the project is built: adapter,
+   package manager and `install`, `checks`, schema files and dialect, logic folders, tenant scope
+   (`tenant`: table, column, route parameter, guards), permissions (file, guard, roles),
+   encrypted column types and the backup list, migrations (`push+sql`, `sql`, `drizzle-kit`,
+   `push`, `none`), components (folder, prefix such as `App`, `ui` folder), ports and rules.
+   `init` writes it from what it detects (and adds `mocks` and `app` to `.claude/launch.json`);
+   `node "$ATELIER" project detect` prints it, `project write` fills in what is missing and keeps
+   what is written. Read it, fix what detection got wrong, and ask the user once for what stays
+   empty. What is written wins over detection.
+1. Read the current state first. `node "$ATELIER" plan current` prints it in the model's shape
+   through the profile's adapter: `nuxt-drizzle` for any Nuxt + Drizzle project (tables with
+   their tenant `scope`, `encrypted` columns and unique indexes, `server/api` routes with the
+   `permission` and `scope` each handler checks, logic files as services, resources and roles,
+   migrations, exported symbols) and `web-foundation`, the same with the template's folders and
+   its `realtime.publish` events. Otherwise read the code the change touches.
 2. `node "$ATELIER" plan new <slug> --title "..." [--mock <mock-slug>]` writes `<slug>.plan.json`,
    `<slug>.plan.html` and its entry in `mocks.json`. With `--mock`, the mock's options become the
    features, each linked to its option (`mockOption`).
@@ -90,9 +101,9 @@ ATELIER="${CLAUDE_PLUGIN_ROOT}/skills/atelier/scripts/atelier.mjs"
     is marked to adjust, not removed. Names not in the blueprint show as external.
   - A file falls when all its symbols fall. A file without symbols lists `implements` (item ids)
     instead; give it a `skeleton` only when symbols cannot say it.
-- **area** (files, optional): the build area. By default it comes from the path: `dados`
+- **area** (files, optional): the build area. By default it comes from the path: `data`
   (schema, migrations), `api` (server, routes, controllers, actions), `ui` (pages, components,
-  i18n), `partilhado` (the rest).
+  i18n), `shared` (the rest). The older names `dados` and `partilhado` still work.
 - Flows: `references/flows.md`.
 
 ## 3. Decisions (approval)

@@ -31,12 +31,13 @@ import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { scale } from "../assets/kit/color.js"
 import { addComponent, applyTheme, ASPECT_KEYS, buildIndex, checkKit, getChoice, init, newMock, parseOptions, renderIndex, setChoice, setStatus, used, writeTheme } from "./kit.mjs"
+import { ensureLaunch, readProfile, writeProfile } from "./project.mjs"
 import { checkPlans, currentState, decisionsText, diffWithCode, newPlan, planBriefs, planImpact, readPlan, resolvePlan, saveReview, setDecision, setPlanStatus, verifyBuild, writePlanPage } from "./plan.mjs"
 import { launchEntry, startServer } from "./serve.mjs"
 import { findBrowser, takeShots } from "./shots.mjs"
 import { exportTheme, newTheme, readThemes, saveTheme, searchData, themeContrast } from "./themes.mjs"
 
-const USAGE = "Usage: atelier.mjs init | theme [list|new|presets|fonts|palettes|palette|contrast|apply|export] | new <slug> --title \"...\" [--themes a,b] | component <Name> --desc \"...\" | index | check [--strict] | used <slug> | status <slug> <status> | choice <slug> [--variant B --options \"Y,Z\" --theme t --mode dark --style style:id --colors palette:id] | plan [new|check|current|diff|impact|decisions|resolve|briefs|verify|status|page] <slug> | serve | shots <slug> [--themes a,b --style id --colors id]"
+const USAGE = "Usage: atelier.mjs init | theme [list|new|presets|fonts|palettes|palette|contrast|apply|export] | new <slug> --title \"...\" [--themes a,b] | component <Name> --desc \"...\" | index | check [--strict] | used <slug> | status <slug> <status> | choice <slug> [--variant B --options \"Y,Z\" --theme t --mode dark --style style:id --colors palette:id] | plan [new|check|current|diff|impact|decisions|resolve|briefs|verify|status|page] <slug> | project [detect|write|launch] | serve | shots <slug> [--themes a,b --style id --colors id]"
 const FLAGS = new Set(["update-shell", "strict"])
 const list = (value) => (value ?? "").split(",").map((item) => item.trim()).filter(Boolean)
 
@@ -221,6 +222,25 @@ async function main(argv) {
         case "init": {
             const result = init({ ...ctx, lang: options.lang, fromCss: options["from-css"], fromTokens: options["from-tokens"], updateShell: options["update-shell"] })
             console.log(`Kit in ${resolve(root, dir)}: ${result.created.length} files created, ${result.kept.length} kept, ${result.removed.length} removed, theme ${result.theme}`)
+            const profile = writeProfile(ctx)
+            console.log(`${profile.created ? "Wrote" : "Kept"} the project profile ${profile.path} (adapter ${profile.profile.adapter ?? "none"}): review it`)
+            const launch = ensureLaunch(ctx)
+            if (launch.added.length) console.log(`Added ${launch.added.join(" and ")} to ${launch.path}`)
+            return 0
+        }
+        case "project": {
+            if (first === "write") {
+                const result = writeProfile(ctx)
+                console.log(`${result.created ? "Wrote" : "Updated"} ${result.path}`)
+                return 0
+            }
+            if (first === "launch") {
+                const result = ensureLaunch(ctx)
+                console.log(result.added.length ? `Added ${result.added.join(" and ")} to ${result.path}` : `${result.path} already has mocks and app`)
+                return 0
+            }
+            if (first && first !== "detect") throw new Error(`Unknown project action "${first}"\n${USAGE}`)
+            console.log(JSON.stringify(readProfile(ctx), null, 4))
             return 0
         }
         case "theme":

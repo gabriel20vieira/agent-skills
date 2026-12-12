@@ -279,19 +279,23 @@ export function verifyPlan(plan, current, review = {}) {
 }
 
 const AREA_RULES = [
-    ["dados", /(^|\/)(db|database|migrations?|schema|prisma|drizzle)(\/|$)|\.sql$/],
+    ["data", /(^|\/)(db|database|migrations?|schema|prisma|drizzle)(\/|$)|\.sql$/],
     ["ui", /(^|\/)(app\/(pages|components|layouts|composables)|pages|components|resources\/(views|js)|src\/(ui|views|components))(\/|$)|\.(vue|svelte|tsx|jsx|blade\.php)$|(^|\/)i18n\//],
     ["api", /(^|\/)(server|api|routes|app\/(Http|Actions|Models|Console|Jobs|Events|Listeners|Policies)|src\/(api|server|services))(\/|$)/],
 ]
 
-/** Build areas: a file's own `area`, else by its path (dados, api, ui, partilhado). No file is in two. */
+// Area names of earlier blueprints.
+const AREA_ALIASES = { dados: "data", partilhado: "shared" }
+
+/** Build areas: a file's own `area`, else by its path (data, api, ui, shared). No file is in two. */
 export function planAreas(plan, review = {}) {
     const nodes = buildGraph(plan)
     const { removed } = fall(nodes, removedByReview(review))
     const areas = new Map()
     for (const file of plan.files ?? []) {
         if (removed.has(`file:${file.path}`)) continue
-        const area = file.area ?? AREA_RULES.find(([, rule]) => rule.test(file.path))?.[0] ?? "partilhado"
+        const own = file.area && (AREA_ALIASES[file.area] ?? file.area)
+        const area = own ?? AREA_RULES.find(([, rule]) => rule.test(file.path))?.[0] ?? "shared"
         if (!areas.has(area)) areas.set(area, [])
         areas.get(area).push(file)
     }

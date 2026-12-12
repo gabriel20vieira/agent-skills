@@ -21,10 +21,13 @@ A blueprint ("planta") is the whole change as one JSON model, drawn in the brows
   Decisions are saved in `mocks.json`; Claude reads them with `plan decisions`.
 
 The approved blueprint is the build's specification: `plan briefs` turns it into one brief
-per area for the crew, and `plan verify` checks the code against it after the merge. For
-projects built from the web-foundation template an adapter reads the current schema, routes,
-services, realtime events and exported symbols, so `plan diff` and `plan verify` compare with
-the real code.
+per area for the crew, and `plan verify` checks the code against it after the merge. Each
+project gets a profile (`docs/mocks/project.json`, written by `init`, yours to edit): package
+manager and checks, schema, tenant scope, permissions, encrypted columns, migrations and
+components. Through it the `nuxt-drizzle` adapter reads any Nuxt + Drizzle project (tables with
+tenant scope and encrypted columns, routes with the permission and scope each handler checks,
+logic files, migrations, exported symbols), and the web-foundation template is one profile of
+it, with its realtime events, so `plan diff` and `plan verify` compare with the real code.
 
 ## Mocks and themes
 
@@ -114,7 +117,8 @@ node <plugin>/skills/atelier/scripts/atelier.mjs theme new oceano --brand "#0e74
 node <plugin>/skills/atelier/scripts/atelier.mjs new amostra --title "Amostra" --themes "*"
 node <plugin>/skills/atelier/scripts/atelier.mjs theme export oceano --format web-theme
 node <plugin>/skills/atelier/scripts/atelier.mjs status checkout aprovada    # proposta > aprovada > implementada | arquivada
-node <plugin>/skills/atelier/scripts/atelier.mjs plan current                 # the project's state, through an adapter
+node <plugin>/skills/atelier/scripts/atelier.mjs project detect               # the project's profile (project write saves it)
+node <plugin>/skills/atelier/scripts/atelier.mjs plan current                 # the project's state, through the profile's adapter
 node <plugin>/skills/atelier/scripts/atelier.mjs plan new checkout --title "Checkout" --mock checkout
 node <plugin>/skills/atelier/scripts/atelier.mjs plan check checkout
 node <plugin>/skills/atelier/scripts/atelier.mjs plan diff checkout

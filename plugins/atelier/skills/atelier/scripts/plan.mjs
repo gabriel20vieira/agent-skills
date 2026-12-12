@@ -5,7 +5,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { buildGraph, DECISIONS, diffPlan, fall, fileSymbols, impact, planAreas, removedByReview, reviewText, validatePlan, verifyPlan } from "../assets/kit/plan.js"
-import { currentState as webFoundationState, detect as isWebFoundation } from "./adapters/web-foundation.mjs"
+import { projectState } from "./project.mjs"
 import { buildIndex, headBlock, STATUSES, TEMPLATES } from "./kit.mjs"
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/
@@ -189,18 +189,17 @@ export function resolvePlan({ root, dir, slug }) {
     return { removed: [...removed.keys()], adjust: [...adjust.keys()], changes }
 }
 
-/** The project's current state through the first adapter that recognises it (null if none). */
-export function currentState({ root }) {
-    if (isWebFoundation(root)) return { adapter: "web-foundation", ...webFoundationState(root) }
-    return null
+/** The project's current state through its profile's adapter (null when none applies). */
+export function currentState({ root, dir = "docs/mocks" }) {
+    return projectState({ root, dir })
 }
 
-export function diffWithCode({ root, dir, slug, current = currentState({ root }) }) {
+export function diffWithCode({ root, dir, slug, current = currentState({ root, dir }) }) {
     if (!current) return { adapter: null, problems: [], warnings: ["no adapter recognises this project: compare the blueprint with the code by reading it"] }
     return { adapter: current.adapter, ...diffPlan(readPlan({ root, dir, slug }), current) }
 }
 
-export function verifyBuild({ root, dir, slug, current = currentState({ root }) }) {
+export function verifyBuild({ root, dir, slug, current = currentState({ root, dir }) }) {
     if (!current) return { adapter: null, missing: [], leftover: [], note: "no adapter recognises this project: verify by reading the code" }
     return { adapter: current.adapter, ...verifyPlan(readPlan({ root, dir, slug }), current, getReview({ root, dir, slug })) }
 }
