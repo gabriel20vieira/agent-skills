@@ -3,7 +3,7 @@
 // scope, permissions, encrypted columns, migrations, components, ports and rules. Detected from the
 // project's files; the written file wins over detection, and the user may edit it.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
+import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import * as nuxtDrizzle from "./adapters/nuxt-drizzle.mjs"
 import * as webFoundation from "./adapters/web-foundation.mjs"
@@ -147,6 +147,35 @@ function detectComponents(root) {
     }
     const [prefix, count] = [...prefixes.entries()].sort((a, b) => b[1] - a[1])[0] ?? []
     return { dir, ...(count >= 3 ? { prefix } : {}), ...(isDir(join(root, dir, "ui")) ? { ui: `${dir}/ui` } : {}) }
+}
+
+/**
+ * The project's own components ({ name, file }): .vue files under components.dir, outside the
+ * ui folder, starting with the prefix when there is one. Nested folders add their names, as Nuxt
+ * does (components/app/Table.vue is AppTable).
+ */
+export function projectComponents(root, profile = {}) {
+    const { dir, prefix, ui } = profile.components ?? {}
+    if (!dir || !isDir(join(root, dir))) return []
+    const out = []
+    const walk = (folder, parts) => {
+        for (const entry of readdirSync(folder, { withFileTypes: true })) {
+            const full = join(folder, entry.name)
+            const rel = relative(root, full).replace(/\\/g, "/")
+            if (entry.isDirectory()) {
+                if (ui && rel === ui) continue
+                walk(full, [...parts, entry.name])
+            } else if (entry.name.endsWith(".vue")) {
+                const pascal = (word) => word.replace(/(^|[-_])(\w)/g, (_, __, letter) => letter.toUpperCase())
+                const own = pascal(entry.name.replace(/\.vue$/, ""))
+                const head = parts.map(pascal).join("")
+                const name = own.startsWith(head) ? own : head + own
+                if (!prefix || name.startsWith(prefix)) out.push({ name, file: rel })
+            }
+        }
+    }
+    walk(join(root, dir), [])
+    return out.sort((a, b) => a.name.localeCompare(b.name))
 }
 
 function launchPorts(root) {

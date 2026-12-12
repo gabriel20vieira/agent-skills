@@ -14,7 +14,7 @@ document.title = `Planta · ${model.title}`
 
 const HAS_PERMISSIONS = Boolean(model.roles?.length || model.permissions?.length)
 const TABS = [{ id: "map", label: "Mapa" }, { id: "data", label: "Dados" }, { id: "flows", label: "Fluxos" }, { id: "api", label: "API" }, ...(HAS_PERMISSIONS ? [{ id: "permissions", label: "Permissões" }] : []), { id: "code", label: "Código" }]
-const TYPES = { feature: "funcionalidade", screen: "ecrã", table: "tabela", column: "coluna", endpoint: "endpoint", service: "serviço", event: "evento", job: "job", flow: "fluxo", file: "ficheiro", symbol: "símbolo", role: "papel", permission: "permissão", migration: "migração" }
+const TYPES = { feature: "funcionalidade", screen: "ecrã", table: "tabela", column: "coluna", endpoint: "endpoint", service: "serviço", event: "evento", job: "job", flow: "fluxo", file: "ficheiro", symbol: "símbolo", role: "papel", permission: "permissão", migration: "migração", state: "estados", sequence: "numeração" }
 const SCOPE = { tenant: "por empresa" }
 // Symbol kinds, by what the language has: a plan writes the kind its language uses.
 const KIND = {
@@ -313,6 +313,8 @@ const app = createApp({
                 table: [["Âmbito", SCOPE[it.scope] ?? it.scope], ["Colunas", (it.columns ?? []).map((column) => column.name).join(", ")], ["Índices", (it.indexes ?? []).join(", ")], ["Backup", it.backup ? "sim" : ""]],
                 role: [["Descrição", it.doc]],
                 permission: [["Papel", it.role], ["Recurso", it.resource], ["Ações", (it.actions ?? []).join(", ") || "nenhuma"]],
+                state: [["Coluna", `${it.table}.${it.column}`], ["Valores", (it.values ?? []).join(", ")], ["Inicial", it.initial ?? it.values?.[0]], ["Transições", String((it.transitions ?? []).length)]],
+                sequence: [["Formato", it.format], ["Tabela", it.table], ["Âmbito", SCOPE[it.scope] ?? it.scope], ["Reinicia", it.reset]],
                 migration: [["Ficheiro", it.file], ["Para", (it.for ?? []).join(", ")], ["SQL", it.sql]],
                 event: [["Tópico", it.topic]],
                 job: [["Quando", it.schedule]],
@@ -324,6 +326,26 @@ const app = createApp({
             }[item.type] ?? []
             return rows.filter((row) => row[1])
         }
+
+        // States: one state diagram per column with states; a transition whose "by" fell is dashed.
+        const stateMachines = computed(() => (model.tables ?? []).flatMap((table) => (table.states ?? []).map((machine) => ({ id: `state:${table.id}.${machine.column}`, table: table.id, ...machine }))))
+        const stateName = (value) => String(value).replace(/[^\w]/g, "_")
+        const stateCode = (machine) => {
+            const lines = ["stateDiagram-v2"]
+            for (const value of machine.values ?? []) lines.push(`    state "${clean(value)}" as ${stateName(value)}`)
+            lines.push(`    [*] --> ${stateName(machine.initial ?? machine.values?.[0])}`)
+            for (const transition of machine.transitions ?? []) {
+                const gone = transition.by && removed.value.has(transition.by)
+                const by = transition.by ? node(transition.by).label : ""
+                // A colon ends a state label: route parameters (:id) get a look-alike.
+                const label = clean([transition.label, by, gone ? "(removido)" : ""].filter(Boolean).join(" · ")).replace(/:/g, "\uA789")
+                const froms = transition.from === "*" ? (machine.values ?? []).filter((value) => value !== transition.to) : [transition.from]
+                for (const from of froms) lines.push(`    ${stateName(from)} --> ${stateName(transition.to)}${label ? ` : ${label}` : ""}`)
+            }
+            for (const value of machine.final ?? []) lines.push(`    ${stateName(value)} --> [*]`)
+            return lines.join("\n")
+        }
+        const sequences = model.sequences ?? []
 
         // Permissions: the role x resource matrix, and which endpoints check each cell.
         const roles = (model.roles ?? []).map((role) => role.id)
@@ -348,7 +370,7 @@ const app = createApp({
         }
 
         return {
-            model, TABS, TYPES, SCOPE, roles, resources, cellOf, checkedBy, migrations, STATUS, DECISION, ACTION, METHOD, MAP_COLUMNS,
+            model, TABS, TYPES, SCOPE, stateMachines, stateCode, sequences, roles, resources, cellOf, checkedBy, migrations, STATUS, DECISION, ACTION, METHOD, MAP_COLUMNS,
             view, selected, filter, showDecisions, copied, decisions, saveState, removed, adjust, current,
             node, select, decide, undecide, resetAll, featureLabel, reason, uses, usedBy, impactOf, statusCounts,
             nodeClass, chip, mapNodes, KIND, referencedBy, codeMode, langFilter, showSkeletons, symId, kindLabel, kindBadge, langs, symbolGroups, mapBox, edgePaths, colId, erCode, flowCode, fileGroups, details, mockUrl,

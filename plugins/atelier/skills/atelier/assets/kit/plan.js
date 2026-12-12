@@ -7,7 +7,7 @@
 export const STATUSES = ["new", "change", "remove", "same"]
 export const DECISIONS = ["keep", "change", "remove"]
 export const FILE_ACTIONS = ["create", "change", "delete"]
-export const ITEM_LISTS = { screens: "screen", tables: "table", endpoints: "endpoint", services: "service", events: "event", jobs: "job", flows: "flow", roles: "role", migrations: "migration" }
+export const ITEM_LISTS = { screens: "screen", tables: "table", endpoints: "endpoint", services: "service", events: "event", jobs: "job", flows: "flow", roles: "role", migrations: "migration", sequences: "sequence" }
 export const SCOPES = ["tenant"]
 export const LANGS = { ts: "TypeScript", js: "JavaScript", mjs: "JavaScript", vue: "Vue", php: "PHP", py: "Python", rs: "Rust", go: "Go", java: "Java", kt: "Kotlin", cs: "C#", rb: "Ruby", swift: "Swift", dart: "Dart", json: "JSON", sql: "SQL" }
 const FILE_STATUS = { create: "new", change: "change", delete: "remove" }
@@ -60,6 +60,19 @@ export function buildGraph(plan) {
             node.deps.add(`table:${table.id}`)
             if (column.ref) node.deps.add(`table:${column.ref.split(".")[0]}`)
         }
+        // The states of a column: they fall with it; a transition's "by" only needs adjusting.
+        for (const machine of table.states ?? []) {
+            const columnStatus = (table.columns ?? []).find((column) => column.name === machine.column)?.status
+            const status = machine.status ?? columnStatus ?? (table.status === "new" ? "new" : "same")
+            const node = add(`state:${table.id}.${machine.column}`, "state", `${table.id}.${machine.column}`, { ...machine, status, feature: machine.feature ?? table.feature, table: table.id })
+            node.deps.add(`table:${table.id}`)
+            node.deps.add(`column:${table.id}.${machine.column}`)
+            node.byIds = (machine.transitions ?? []).map((transition) => transition.by).filter(Boolean)
+        }
+    }
+    for (const sequence of plan.sequences ?? []) {
+        const node = add(`sequence:${sequence.id}`, "sequence", sequence.format ?? sequence.id, sequence)
+        if (sequence.table) node.deps.add(`table:${sequence.table}`)
     }
     for (const endpoint of plan.endpoints ?? []) add(`endpoint:${endpoint.id}`, "endpoint", endpoint.id, endpoint)
     for (const service of plan.services ?? []) add(`service:${service.id}`, "service", service.id, service)
@@ -95,6 +108,8 @@ export function buildGraph(plan) {
     for (const node of nodes.values()) {
         for (const id of node.deps) if (!nodes.has(id)) node.deps.delete(id)
         for (const id of node.soft) if (!nodes.has(id)) node.soft.delete(id)
+        for (const id of node.byIds ?? []) if (nodes.has(id)) node.refs.add(id)
+        delete node.byIds
         for (const name of node.refNames ?? []) {
             if (nodes.has(`symbol:${name}`)) node.refs.add(`symbol:${name}`)
             else if (!node.external.includes(name)) node.external.push(name)
@@ -203,6 +218,25 @@ export function validatePlan(plan) {
             if (column.lookup && !column.encrypted) warnings.push(`column:${table.id}.${column.name} has a lookup hash but is not encrypted`)
         }
     }
+    for (const table of plan.tables ?? []) {
+        for (const machine of table.states ?? []) {
+            const id = `state:${table.id}.${machine.column}`
+            claim(id)
+            if (!(table.columns ?? []).some((column) => column.name === machine.column)) problems.push(`${id}: ${machine.column} is not a column of ${table.id}`)
+            const values = machine.values ?? []
+            if (!values.length) problems.push(`${id} needs values`)
+            if (machine.initial && !values.includes(machine.initial)) problems.push(`${id}: initial ${machine.initial} is not one of its values`)
+            for (const transition of machine.transitions ?? []) {
+                for (const end of [transition.from, transition.to]) if (end !== "*" && !values.includes(end)) problems.push(`${id}: transition ${transition.from} -> ${transition.to} uses ${end}, which is not one of its values`)
+            }
+            const reached = new Set([machine.initial ?? values[0], ...(machine.transitions ?? []).map((transition) => transition.to)])
+            for (const value of values) if (!reached.has(value)) warnings.push(`${id}: no transition reaches ${value}`)
+        }
+    }
+    for (const sequence of plan.sequences ?? []) {
+        if (sequence.table && !(plan.tables ?? []).some((table) => table.id === sequence.table)) problems.push(`sequence:${sequence.id} uses table ${sequence.table}, which is not in the blueprint`)
+        if (!sequence.format) warnings.push(`sequence:${sequence.id} has no format (e.g. "VD AAAA/NNNN")`)
+    }
     for (const cell of plan.permissions ?? []) {
         if (!cell.role || !cell.resource) {
             problems.push("permission without role or resource")
@@ -236,6 +270,7 @@ export function validatePlan(plan) {
         if (["endpoint", "service", "job"].includes(node.type)) check(node.id, node.item.uses, "uses")
         if (node.type === "file") check(node.id, node.item.implements, "implements")
         if (node.type === "symbol" || node.type === "migration") check(node.id, node.item.for, "is for")
+        if (node.type === "state") check(node.id, (node.item.transitions ?? []).map((transition) => transition.by).filter(Boolean), "has a transition by")
         if (node.type === "flow") check(node.id, flatSteps(node.item.steps).flatMap((step) => [step.from, step.to]).filter(Boolean), "has a step with")
     }
     // Something new must be built by some file.

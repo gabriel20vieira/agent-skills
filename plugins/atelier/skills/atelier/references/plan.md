@@ -109,6 +109,14 @@ ATELIER="${CLAUDE_PLUGIN_ROOT}/skills/atelier/scripts/atelier.mjs"
 - **roles** and **permissions**: the matrix cells the change adds or changes (`role`,
   `resource`, `actions`, empty for none). Cells left out stay as they are in the code. Ids:
   `role:<id>`, `permission:<role>.<resource>`. A cell falls with its role or its feature.
+- **states** (tables): the values of a column and how one becomes another, drawn as a state
+  diagram in Data: `{ "column": "status", "values": ["planned", "in_progress", "completed",
+  "cancelled"], "initial": "planned", "final": ["completed", "cancelled"], "transitions": [{
+  "from": "planned", "to": "in_progress", "by": "endpoint:PATCH /api/obras/:id/status" }, {
+  "from": "*", "to": "cancelled", "label": "anular" }] }`. Id `state:<table>.<column>`; it falls
+  with its column, and when the endpoint in `by` falls it is marked to adjust.
+- **sequences**: numbering such as `{ "id": "venda", "format": "VD AAAA/NNNN", "table":
+  "numeracao", "scope": "tenant", "reset": "yearly" }`. Id `sequence:<id>`; it falls with its table.
 - **migrations**: one per schema change (`file`, `for`: the tables and columns it carries, and
   optionally `sql`). It falls when everything it is for falls. A migration that is already
   applied is never changed: add a new one. Id: `migration:<id>`, the file name without `.sql`.

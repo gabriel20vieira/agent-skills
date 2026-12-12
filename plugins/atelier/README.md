@@ -32,6 +32,9 @@ The blueprint also holds tenant scope, encrypted columns, migrations and the rol
 permission matrix (its own tab), and the profile's rules (every endpoint checks a permission,
 tenant routes and tables are scoped, encrypted tables are in the backup, every schema change has
 a migration) are checked by `plan check`, `plan diff` and `plan verify` and go into the briefs.
+State machines of a column are drawn as state diagrams, numbering formats are listed, mock
+components named like the project's (`AppTable`) point the `ui` brief at the project's file, and
+`theme export` writes the project's own token names (`theme.map`).
 
 ## Mocks and themes
 

@@ -95,6 +95,25 @@ pre { tab-size: 4; }
                         <p v-if="table.indexes?.length" class="border-t border-slate-100 px-3 py-1.5 text-xs text-slate-500">Índices: {{ table.indexes.join(", ") }}</p>
                     </article>
                 </div>
+                <article v-for="machine in stateMachines" :key="machine.id" :class="['rounded-lg border p-3', nodeClass(node(machine.id))]">
+                    <button type="button" class="mb-2 flex w-full items-center gap-2 text-left" @click="select(machine.id)">
+                        <h2 class="text-sm font-medium">Estados de <span class="font-mono" :class="removed.has(machine.id) ? 'line-through' : ''">{{ machine.table }}.{{ machine.column }}</span></h2>
+                        <span :class="['ml-auto rounded px-1.5 text-[10px]', STATUS[node(machine.id).status].badge]">{{ STATUS[node(machine.id).status].label }}</span>
+                    </button>
+                    <div :class="removed.has(machine.id) ? 'opacity-30' : ''"><mermaid-view :code="stateCode(machine)"></mermaid-view></div>
+                </article>
+                <div v-if="sequences.length" class="rounded-lg border border-slate-200">
+                    <h2 class="border-b border-slate-100 px-3 py-2 text-sm font-medium">Numerações</h2>
+                    <ul class="divide-y divide-slate-100 text-sm">
+                        <li v-for="sequence in sequences" :key="sequence.id">
+                            <button type="button" class="flex w-full flex-wrap items-center gap-2 px-3 py-1.5 text-left hover:bg-slate-50" :class="removed.has('sequence:' + sequence.id) ? 'opacity-40' : ''" @click="select('sequence:' + sequence.id)">
+                                <span class="font-mono" :class="removed.has('sequence:' + sequence.id) ? 'line-through' : ''">{{ sequence.format ?? sequence.id }}</span>
+                                <span class="text-xs text-slate-500">{{ sequence.id }}<template v-if="sequence.table"> · {{ sequence.table }}</template><template v-if="sequence.scope"> · {{ SCOPE[sequence.scope] ?? sequence.scope }}</template><template v-if="sequence.reset"> · reinicia {{ sequence.reset }}</template></span>
+                                <span :class="['ml-auto rounded px-1.5 text-[10px]', STATUS[sequence.status ?? 'same'].badge]">{{ STATUS[sequence.status ?? 'same'].label }}</span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
                 <div v-if="migrations.length" class="rounded-lg border border-slate-200">
                     <h2 class="border-b border-slate-100 px-3 py-2 text-sm font-medium">Migrações</h2>
                     <ul class="divide-y divide-slate-100 text-sm">

@@ -81,10 +81,28 @@ Feito assim:
    backup nas tabelas, colunas cifradas, lista de migrações nos Dados, coluna Âmbito na API.
 7. Testes em `scripts/rules.test.mjs`; verificado no browser numa planta de faturas.
 
-## Fase 3 — Estados, sequências, componentes e temas
+## Fase 3 — Estados, sequências, componentes e temas (feita, 2026-12-12)
 
 `tables[].states` com diagrama de estados na página; `sequences[]`; mapa de componentes
 (`components.prefix`) nas mocks e nos briefs da área `ui`; `theme.map` no `theme export`.
+
+Feito assim:
+
+1. `assets/kit/plan.js`: `state:<tabela>.<coluna>` cai com a coluna; o endpoint de uma transição
+   (`by`) que cai só pede ajuste. `sequence:<id>` cai com a tabela. `validatePlan` confere a
+   coluna, os valores, o estado inicial, as pontas das transições (`*` = qualquer), os `by`, e
+   avisa de estados a que nenhuma transição chega.
+2. Página: um diagrama de estados (`stateDiagram-v2`) por coluna e a lista de numerações nos
+   Dados; os dois no painel. Os dois pontos dos parâmetros de rota trocam por um sinal parecido,
+   porque terminam a etiqueta no Mermaid.
+3. `project.mjs`: `projectComponents` lista os componentes do projeto (prefixo, pastas aninhadas
+   como no Nuxt, sem a pasta `ui`); `atelier.mjs project components` mostra-os.
+4. `kit.mjs`: um componente das mocks com o nome de um do projeto ganha `project` (o ficheiro) no
+   `components.json` e no índice. `plan briefs`, na área `ui`, cita os componentes do projeto que
+   as mocks da planta usam e pede os novos com o prefixo do projeto.
+5. `themes.mjs`: `renameTokens` e `exportTheme({ map })`; o `theme export` usa `theme.map` do
+   perfil (`--raw` exporta os nomes do atelier).
+6. Testes em `scripts/states.test.mjs`; verificado no browser na planta de faturas.
 
 ## Fase 4 — Crew
 

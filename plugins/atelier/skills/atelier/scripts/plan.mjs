@@ -247,6 +247,8 @@ export function planBriefs({ root, dir, slug }) {
             const item = node.item
             const detail = node.type === "table" ? ` - ${(item.columns ?? []).filter((column) => !removed.has(`column:${item.id}.${column.name}`)).map((column) => `${column.name} ${column.type ?? ""}`.trim()).join(", ")}`
                 : node.type === "endpoint" ? `${item.permission ? ` - permission ${item.permission}` : ""}${item.scope ? ` - scope ${item.scope}` : ""}${item.auth ? ` - auth ${item.auth}` : ""}${item.body ? ` - body ${item.body}` : ""}${item.returns ? ` - returns ${item.returns}` : ""}`
+                    : node.type === "state" ? ` - ${(item.values ?? []).join(" | ")}; ${(item.transitions ?? []).map((transition) => `${transition.from} -> ${transition.to}${transition.by ? ` by ${transition.by}` : ""}`).join(", ")}`
+                    : node.type === "sequence" ? ` - ${item.format ?? ""}${item.table ? ` in ${item.table}` : ""}${item.scope ? ` per ${item.scope}` : ""}${item.reset ? `, reset ${item.reset}` : ""}`
                     : node.type === "migration" ? `${item.file ? ` - ${item.file}` : ""}${item.for?.length ? ` - for ${item.for.join(", ")}` : ""}`
                     : item.doc ? ` - ${item.doc}` : ""
             lines.push(`- ${id}${node.status !== "new" ? ` (${node.status})` : ""}${detail}`)
@@ -259,6 +261,15 @@ export function planBriefs({ root, dir, slug }) {
         }
         const changes = Object.entries(review).filter(([id, value]) => value.action === "change" && files.some((file) => id === `file:${file.path}` || fileSymbols(file).some((entry) => entry.id === id)))
         if (changes.length) lines.push("", "User changes to apply:", ...changes.map(([id, value]) => `- ${id}: ${value.note ?? ""}`))
+        if (name === "ui") {
+            // The components the blueprint's mocks use: the project's own, and the new ones.
+            const mocks = new Set([plan.mock, ...(plan.screens ?? []).map((screen) => screen.mock)].filter(Boolean).map((mock) => `${mock.replace(/\.html$/, "")}.html`))
+            const used = readJson(join(root, dir, "_kit", "components.json"), []).filter((entry) => (entry.usedBy ?? []).some((file) => mocks.has(file)))
+            const mine = used.filter((entry) => entry.project)
+            const fresh = used.filter((entry) => !entry.project)
+            if (mine.length) lines.push("", "Project components the mocks use (use these, do not copy them):", ...mine.map((entry) => `- ${entry.name}: ${entry.project}`))
+            if (fresh.length) lines.push("", `New components from the mocks (build them in ${profile.components?.dir ?? "the components folder"}${profile.components?.prefix ? ` with the ${profile.components.prefix} prefix` : ""}):`, ...fresh.map((entry) => `- ${entry.name}${entry.description ? ` - ${entry.description}` : ""} (mock: _kit/${entry.file})`))
+        }
         const rules = (profile.rules ?? []).map((rule) => (rule.id ? `- ${rule.id}: ${RULES[rule.id] ?? ""}${rule.except?.length ? ` (except ${rule.except.join(", ")})` : ""}` : `- ${rule.text}`))
         if (rules.length) lines.push("", "Project rules:", ...rules)
         return { name, files: files.map((file) => file.path), text: lines.join("\n") }
