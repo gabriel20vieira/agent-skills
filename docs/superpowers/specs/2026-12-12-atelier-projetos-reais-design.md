@@ -4,7 +4,7 @@
 
 Updated: 2026-12-12
 
-Estado: proposta, por aprovar.
+Estado: aprovada pelo utilizador (2026-12-12).
 
 ## 1. Objetivo
 
@@ -193,11 +193,11 @@ de conferência que o checker lê.
 - Crew: `--env` copia e apaga; a branch de partida segue `integrationBranch`.
 - O projeto do template continua reconhecido e os testes atuais continuam verdes.
 
-## 11. Por decidir com o utilizador
+## 11. Decisões do utilizador
 
 1. ~~Onde vive o perfil~~: decidido, `docs/mocks/project.json` (2026-12-12).
 2. ~~Ambiente nas worktrees~~: decidido, copiar o `.env` com `--env` (2026-12-12).
-3. A ordem das fases (secção 12).
+3. ~~Ordem das fases~~: decidido, a ordem da secção 12 (2026-12-12).
 
 ## 12. Fases e fora de âmbito
 
