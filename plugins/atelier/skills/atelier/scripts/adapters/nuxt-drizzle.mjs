@@ -173,12 +173,41 @@ function unionWords(text, typeName) {
 /** Resources and roles of the permission matrix file. */
 export function readPermissions(root, profile = {}) {
     const file = profile.permissions?.file
-    if (!file || !existsSync(join(root, file))) return { resources: [], roles: [] }
+    if (!file || !existsSync(join(root, file))) return { resources: [], roles: [], matrix: [] }
     const text = readFileSync(join(root, file), "utf8")
     const listed = (name) => [...(text.match(new RegExp(`${name}\\s*=\\s*\\[([^\\]]*)\\]`))?.[1] ?? "").matchAll(/["'`]([^"'`]+)["'`]/g)].map((match) => match[1])
     const resources = listed("RESOURCES").length ? listed("RESOURCES") : unionWords(text, "Resource")
     const roles = listed("ROLES").length ? listed("ROLES") : unionWords(text, "Role")
-    return { resources, roles }
+    return { resources, roles, matrix: readMatrix(text, roles) }
+}
+
+/** The role x resource cells of a matrix object: { admin: { notes: CRUD, users: ["read"] } }. */
+export function readMatrix(text, roles) {
+    // Named action lists: const CRUD: Action[] = ["read", ...]
+    const named = new Map()
+    for (const match of text.matchAll(/const\s+(\w+)\s*(?::[^=]+)?=\s*\[([^\]]*)\]/g)) named.set(match[1], [...match[2].matchAll(/["'`](\w+)["'`]/g)].map((word) => word[1]))
+    const cells = []
+    for (const role of roles) {
+        const at = text.search(new RegExp(`\\n\\s*["'\`]?${role}["'\`]?\\s*:\\s*\\{`))
+        if (at < 0) continue
+        const { body } = enclosed(text, text.indexOf("{", at))
+        for (const match of body.matchAll(/^\s*["'`]?([\w.-]+)["'`]?\s*:\s*(\[[^\]]*\]|\w+)/gm)) {
+            const actions = match[2].startsWith("[") ? [...match[2].matchAll(/["'`](\w+)["'`]/g)].map((word) => word[1]) : named.get(match[2])
+            if (actions) cells.push({ role, resource: match[1], actions })
+        }
+    }
+    return cells
+}
+
+/** Table variables in the backup list (profile.encryption.backupList, "file#NAME"). */
+export function readBackupList(root, profile = {}) {
+    const [file, name = "TABLES"] = (profile.encryption?.backupList ?? "").split("#")
+    if (!file || !existsSync(join(root, file))) return null
+    const text = readFileSync(join(root, file), "utf8")
+    const at = text.search(new RegExp(`\\b${name}\\b[^=]*=\\s*\\[`))
+    if (at < 0) return null
+    const { body } = enclosed(text, text.indexOf("[", text.indexOf("=", at)), ["[", "]"])
+    return [...body.matchAll(/(?:\w+\.)?(\w+)\s*(?:,|$)/g)].map((match) => match[1])
 }
 
 /** Migration files in the profile's folder, in order. */
@@ -208,13 +237,16 @@ export function readFiles(root) {
 
 /** The project's current state in the blueprint's model. */
 export function currentState(root, profile = {}) {
-    const { resources, roles } = readPermissions(root, profile)
+    const { resources, roles, matrix } = readPermissions(root, profile)
+    const backup = readBackupList(root, profile)
     return {
         tables: readTables(root, profile),
         endpoints: readEndpoints(root, profile),
         services: readLogic(root, profile),
         resources,
         roles,
+        permissions: matrix,
+        ...(backup ? { backup } : {}),
         migrations: readMigrations(root, profile),
         files: readFiles(root),
     }

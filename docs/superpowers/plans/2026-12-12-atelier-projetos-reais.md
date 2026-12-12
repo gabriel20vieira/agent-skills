@@ -54,11 +54,32 @@ Caminhos relativos a `plugins/atelier/skills/atelier/`.
 8. **Verificação** nos três projetos: `project detect` e `plan current` (só leitura); comparar
    com o levantamento da spec.
 
-## Fase 2 — Planta e regras
+## Fase 2 — Planta e regras (feita, 2026-12-12)
 
 `scope`, `encrypted`/`lookup`, `migrations[]` e `roles[]` no modelo (`validatePlan`, impacto,
 `diffPlan`, `verifyPlan`); matriz papel × recurso × ação no adaptador; vista Permissões na página;
 regras da secção 7 da spec no `plan check` e no `plan verify`; regras de texto nos briefs.
+
+Feito assim:
+
+1. `assets/kit/plan.js`: `roles`, `permissions` (células `permission:<papel>.<recurso>`, caem com
+   o papel ou a funcionalidade) e `migrations` (caem quando cai tudo aquilo para que são) no grafo;
+   `validatePlan` valida `scope`, `lookup` e as células; `diffPlan` e `verifyPlan` contam as
+   migrações.
+2. `checkRules(plan, profile, current, review, phase)` com as cinco regras da spec
+   (`endpoint-permission`, `tenant-scope`, `encrypted-in-backup`, `migration-for-schema`,
+   `unique-per-tenant`), cada uma com `except` por glob de caminho. Sem `current` olha só para a
+   planta; com ele compara com o código.
+3. Adaptador: `readMatrix` (objeto papel → recurso → ações, com listas nomeadas como `CRUD`) e
+   `readBackupList` (`ficheiro#NOME`). O estado atual passa a ter `permissions` e `backup`.
+4. `plan check`, `plan diff` e `plan verify` correm as regras do perfil; `plan briefs` junta-as a
+   cada brief, as de texto incluídas.
+5. O `init` liga as regras que o código mostra; `endpoint-permission` deixa de fora as áreas de
+   rotas onde hoje nenhum endpoint verifica permissão (nos eu-*: analytics, conta, maintenance,
+   settings, uploads).
+6. Página: separador Permissões (matriz com os endpoints que verificam cada recurso), âmbito e
+   backup nas tabelas, colunas cifradas, lista de migrações nos Dados, coluna Âmbito na API.
+7. Testes em `scripts/rules.test.mjs`; verificado no browser numa planta de faturas.
 
 ## Fase 3 — Estados, sequências, componentes e temas
 

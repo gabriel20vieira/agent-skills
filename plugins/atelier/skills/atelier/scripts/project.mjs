@@ -156,6 +156,21 @@ function launchPorts(root) {
 }
 
 /** Everything the atelier can tell about the project from its files. */
+/**
+ * Route areas (/api/<segment>/**) where no endpoint checks a permission today (sign-in, the
+ * user's own account, public pages): the endpoint-permission rule leaves them out.
+ */
+function openAreas(root, profile) {
+    const bySegment = new Map()
+    for (const endpoint of nuxtDrizzle.readEndpoints(root, profile)) {
+        const segment = endpoint.id.split(" ")[1].split("/").slice(0, 3).join("/")
+        if (!bySegment.has(segment)) bySegment.set(segment, [])
+        bySegment.get(segment).push(endpoint)
+    }
+    const except = [...bySegment.entries()].filter(([, list]) => list.every((endpoint) => !endpoint.permission)).map(([segment]) => `${segment}/**`).sort()
+    return except.length ? { except } : {}
+}
+
 export function detectProfile(root) {
     const manager = detectManager(root)
     const base = {
@@ -178,8 +193,8 @@ export function detectProfile(root) {
     const migrations = detectMigrations(root, config.out)
     const components = detectComponents(root)
     const rules = [
-        ...(permissions ? [{ id: "endpoint-permission" }] : []),
-        ...(tenant ? [{ id: "tenant-scope" }] : []),
+        ...(permissions ? [{ id: "endpoint-permission", ...openAreas(root, { schema, logic, tenant, permissions }) }] : []),
+        ...(tenant ? [{ id: "tenant-scope" }, { id: "unique-per-tenant" }] : []),
         ...(encryption.length && backupList ? [{ id: "encrypted-in-backup" }] : []),
         ...(migrations.kind.includes("sql") ? [{ id: "migration-for-schema" }] : []),
     ]

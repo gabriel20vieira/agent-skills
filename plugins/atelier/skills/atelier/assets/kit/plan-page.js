@@ -12,8 +12,10 @@ const registry = await fetch("./mocks.json", { cache: "no-store" }).then((respon
 const savedReview = registry?.plans?.find((plan) => plan.file === `${slug}.plan.html`)?.review ?? null
 document.title = `Planta · ${model.title}`
 
-const TABS = [{ id: "map", label: "Mapa" }, { id: "data", label: "Dados" }, { id: "flows", label: "Fluxos" }, { id: "api", label: "API" }, { id: "code", label: "Código" }]
-const TYPES = { feature: "funcionalidade", screen: "ecrã", table: "tabela", column: "coluna", endpoint: "endpoint", service: "serviço", event: "evento", job: "job", flow: "fluxo", file: "ficheiro", symbol: "símbolo" }
+const HAS_PERMISSIONS = Boolean(model.roles?.length || model.permissions?.length)
+const TABS = [{ id: "map", label: "Mapa" }, { id: "data", label: "Dados" }, { id: "flows", label: "Fluxos" }, { id: "api", label: "API" }, ...(HAS_PERMISSIONS ? [{ id: "permissions", label: "Permissões" }] : []), { id: "code", label: "Código" }]
+const TYPES = { feature: "funcionalidade", screen: "ecrã", table: "tabela", column: "coluna", endpoint: "endpoint", service: "serviço", event: "evento", job: "job", flow: "fluxo", file: "ficheiro", symbol: "símbolo", role: "papel", permission: "permissão", migration: "migração" }
+const SCOPE = { tenant: "por empresa" }
 // Symbol kinds, by what the language has: a plan writes the kind its language uses.
 const KIND = {
     interface: { label: "interface", badge: "bg-sky-100 text-sky-800" },
@@ -306,9 +308,12 @@ const app = createApp({
         const details = (item) => {
             const it = item.item
             const rows = {
-                endpoint: [["Permissão", it.permission], ["Corpo", it.body], ["Resposta", it.returns], ["Erros", (it.errors ?? []).join(" · ")]],
-                column: [["Tipo", it.type], ["Chave", [it.pk && "PK", it.unique && "único"].filter(Boolean).join(", ")], ["Referência", it.ref], ["Nulo", it.nullable ? "sim" : ""]],
-                table: [["Colunas", (it.columns ?? []).map((column) => column.name).join(", ")], ["Índices", (it.indexes ?? []).join(", ")]],
+                endpoint: [["Permissão", it.permission], ["Âmbito", SCOPE[it.scope] ?? it.scope], ["Corpo", it.body], ["Resposta", it.returns], ["Erros", (it.errors ?? []).join(" · ")]],
+                column: [["Tipo", it.type], ["Chave", [it.pk && "PK", it.unique && "único"].filter(Boolean).join(", ")], ["Referência", it.ref], ["Nulo", it.nullable ? "sim" : ""], ["Cifrada", it.encrypted ? (it.lookup ? `sim, procura por ${it.lookup}` : "sim") : ""]],
+                table: [["Âmbito", SCOPE[it.scope] ?? it.scope], ["Colunas", (it.columns ?? []).map((column) => column.name).join(", ")], ["Índices", (it.indexes ?? []).join(", ")], ["Backup", it.backup ? "sim" : ""]],
+                role: [["Descrição", it.doc]],
+                permission: [["Papel", it.role], ["Recurso", it.resource], ["Ações", (it.actions ?? []).join(", ") || "nenhuma"]],
+                migration: [["Ficheiro", it.file], ["Para", (it.for ?? []).join(", ")], ["SQL", it.sql]],
                 event: [["Tópico", it.topic]],
                 job: [["Quando", it.schedule]],
                 screen: [["Mock", it.mock ? `${it.mock}.html` : ""]],
@@ -319,6 +324,14 @@ const app = createApp({
             }[item.type] ?? []
             return rows.filter((row) => row[1])
         }
+
+        // Permissions: the role x resource matrix, and which endpoints check each cell.
+        const roles = (model.roles ?? []).map((role) => role.id)
+        for (const cell of model.permissions ?? []) if (!roles.includes(cell.role)) roles.push(cell.role)
+        const resources = [...new Set([...(model.permissions ?? []).map((cell) => cell.resource), ...(model.endpoints ?? []).map((endpoint) => endpoint.permission?.split(":")[0]).filter(Boolean)])]
+        const cellOf = (role, resource) => (model.permissions ?? []).find((cell) => cell.role === role && cell.resource === resource) ?? null
+        const checkedBy = (resource) => (model.endpoints ?? []).filter((endpoint) => endpoint.permission?.split(":")[0] === resource && !removed.value.has(`endpoint:${endpoint.id}`))
+        const migrations = model.migrations ?? []
 
         // Mock link: the features still standing turn their option on.
         const mockUrl = computed(() => {
@@ -335,7 +348,7 @@ const app = createApp({
         }
 
         return {
-            model, TABS, TYPES, STATUS, DECISION, ACTION, METHOD, MAP_COLUMNS,
+            model, TABS, TYPES, SCOPE, roles, resources, cellOf, checkedBy, migrations, STATUS, DECISION, ACTION, METHOD, MAP_COLUMNS,
             view, selected, filter, showDecisions, copied, decisions, saveState, removed, adjust, current,
             node, select, decide, undecide, resetAll, featureLabel, reason, uses, usedBy, impactOf, statusCounts,
             nodeClass, chip, mapNodes, KIND, referencedBy, codeMode, langFilter, showSkeletons, symId, kindLabel, kindBadge, langs, symbolGroups, mapBox, edgePaths, colId, erCode, flowCode, fileGroups, details, mockUrl,

@@ -28,6 +28,10 @@ components. Through it the `nuxt-drizzle` adapter reads any Nuxt + Drizzle proje
 tenant scope and encrypted columns, routes with the permission and scope each handler checks,
 logic files, migrations, exported symbols), and the web-foundation template is one profile of
 it, with its realtime events, so `plan diff` and `plan verify` compare with the real code.
+The blueprint also holds tenant scope, encrypted columns, migrations and the role × resource
+permission matrix (its own tab), and the profile's rules (every endpoint checks a permission,
+tenant routes and tables are scoped, encrypted tables are in the backup, every schema change has
+a migration) are checked by `plan check`, `plan diff` and `plan verify` and go into the briefs.
 
 ## Mocks and themes
 

@@ -78,6 +78,8 @@ pre { tab-size: 4; }
                     <article v-for="table in model.tables" :key="table.id" :class="['rounded-lg border bg-white', nodeClass(node('table:' + table.id))]">
                         <button type="button" class="flex w-full items-center gap-2 border-b border-slate-100 px-3 py-2 text-left" @click="select('table:' + table.id)">
                             <span class="font-mono text-sm font-semibold" :class="removed.has('table:' + table.id) ? 'line-through' : ''">{{ table.id }}</span>
+                            <span v-if="table.scope" class="rounded bg-indigo-50 px-1.5 text-[10px] text-indigo-800">{{ SCOPE[table.scope] ?? table.scope }}</span>
+                            <span v-if="table.backup" class="rounded bg-slate-100 px-1.5 text-[10px] text-slate-600">backup</span>
                             <span :class="['ml-auto rounded px-1.5 text-[10px]', STATUS[table.status ?? 'same'].badge]">{{ STATUS[table.status ?? 'same'].label }}</span>
                         </button>
                         <ul class="divide-y divide-slate-100 text-sm">
@@ -85,12 +87,25 @@ pre { tab-size: 4; }
                                 <button type="button" class="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-slate-50" :class="removed.has(colId(table, column)) ? 'opacity-40' : ''" @click="select(colId(table, column))">
                                     <span class="font-mono" :class="removed.has(colId(table, column)) || node(colId(table, column)).status === 'remove' ? 'line-through' : ''">{{ column.name }}</span>
                                     <span class="text-xs text-slate-500">{{ column.type }}<template v-if="column.pk"> · PK</template><template v-if="column.ref"> → {{ column.ref }}</template><template v-if="column.unique"> · único</template></span>
+                                    <span v-if="column.encrypted" class="rounded bg-purple-50 px-1.5 text-[10px] text-purple-800" :title="column.lookup ? 'procura por ' + column.lookup : 'sem procura'">cifrada</span>
                                     <span v-if="node(colId(table, column)).status !== 'same'" :class="['ml-auto rounded px-1.5 text-[10px]', STATUS[node(colId(table, column)).status].badge]">{{ STATUS[node(colId(table, column)).status].label }}</span>
                                 </button>
                             </li>
                         </ul>
                         <p v-if="table.indexes?.length" class="border-t border-slate-100 px-3 py-1.5 text-xs text-slate-500">Índices: {{ table.indexes.join(", ") }}</p>
                     </article>
+                </div>
+                <div v-if="migrations.length" class="rounded-lg border border-slate-200">
+                    <h2 class="border-b border-slate-100 px-3 py-2 text-sm font-medium">Migrações</h2>
+                    <ul class="divide-y divide-slate-100 text-sm">
+                        <li v-for="migration in migrations" :key="migration.id">
+                            <button type="button" class="flex w-full flex-wrap items-center gap-2 px-3 py-1.5 text-left hover:bg-slate-50" :class="removed.has('migration:' + migration.id) ? 'opacity-40' : ''" @click="select('migration:' + migration.id)">
+                                <span class="font-mono" :class="removed.has('migration:' + migration.id) ? 'line-through' : ''">{{ migration.file ?? migration.id }}</span>
+                                <span class="text-xs text-slate-500">{{ (migration.for ?? []).join(", ") }}</span>
+                                <span :class="['ml-auto rounded px-1.5 text-[10px]', STATUS[migration.status ?? 'same'].badge]">{{ STATUS[migration.status ?? 'same'].label }}</span>
+                            </button>
+                        </li>
+                    </ul>
                 </div>
             </section>
 
@@ -110,14 +125,15 @@ pre { tab-size: 4; }
             <section v-if="view === 'api'">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-                        <tr><th class="py-2 pr-3">Endpoint</th><th class="pr-3">Permissão</th><th class="pr-3">Corpo</th><th class="pr-3">Resposta</th><th class="pr-3">Erros</th><th>Estado</th></tr>
+                        <tr><th class="py-2 pr-3">Endpoint</th><th class="pr-3">Permissão</th><th class="pr-3">Âmbito</th><th class="pr-3">Corpo</th><th class="pr-3">Resposta</th><th class="pr-3">Erros</th><th>Estado</th></tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         <tr v-for="endpoint in model.endpoints" :key="endpoint.id" class="cursor-pointer align-top hover:bg-slate-50" :class="[removed.has('endpoint:' + endpoint.id) ? 'opacity-40' : '', selected === 'endpoint:' + endpoint.id ? 'bg-slate-50' : '']" @click="select('endpoint:' + endpoint.id)">
                             <td class="py-2 pr-3 font-mono" :class="removed.has('endpoint:' + endpoint.id) ? 'line-through' : ''">
                                 <span :class="['mr-1 rounded px-1 text-[11px] font-semibold', METHOD[endpoint.id.split(' ')[0]]]">{{ endpoint.id.split(" ")[0] }}</span>{{ endpoint.id.split(" ")[1] }}
                             </td>
-                            <td class="pr-3 font-mono text-xs">{{ endpoint.permission }}</td>
+                            <td class="pr-3 font-mono text-xs">{{ endpoint.permission ?? "—" }}</td>
+                            <td class="pr-3 text-xs">{{ SCOPE[endpoint.scope] ?? endpoint.scope ?? "—" }}</td>
                             <td class="pr-3 font-mono text-xs">{{ endpoint.body ?? "—" }}</td>
                             <td class="pr-3 font-mono text-xs">{{ endpoint.returns }}</td>
                             <td class="pr-3 text-xs">{{ (endpoint.errors ?? []).join(" · ") || "—" }}</td>
@@ -125,6 +141,42 @@ pre { tab-size: 4; }
                         </tr>
                     </tbody>
                 </table>
+            </section>
+
+            <!-- Permissões -->
+            <section v-if="view === 'permissions'" class="flex flex-col gap-4">
+                <div class="overflow-x-auto">
+                    <table class="text-left text-sm">
+                        <thead class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                            <tr>
+                                <th class="py-2 pr-4">Recurso</th>
+                                <th v-for="role in roles" :key="role" class="pr-4">
+                                    <button type="button" class="uppercase hover:text-slate-900" :class="removed.has('role:' + role) ? 'line-through' : ''" @click="select('role:' + role)">{{ role }}</button>
+                                </th>
+                                <th>Endpoints</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr v-for="resource in resources" :key="resource" class="align-top">
+                                <td class="py-2 pr-4 font-mono">{{ resource }}</td>
+                                <td v-for="role in roles" :key="role" class="py-1.5 pr-4">
+                                    <button v-if="cellOf(role, resource)" type="button" :data-node="'permission:' + role + '.' + resource"
+                                        :class="['flex flex-wrap items-center gap-1 rounded border px-2 py-1 text-left text-xs', nodeClass(node('permission:' + role + '.' + resource))]"
+                                        @click="select('permission:' + role + '.' + resource)">
+                                        <span v-for="action in cellOf(role, resource).actions" :key="action" class="rounded bg-slate-100 px-1 font-mono">{{ action }}</span>
+                                        <span v-if="!cellOf(role, resource).actions.length" class="text-slate-400">nenhuma</span>
+                                        <span v-if="(cellOf(role, resource).status ?? 'same') !== 'same'" :class="['rounded px-1 text-[10px]', STATUS[cellOf(role, resource).status].badge]">{{ STATUS[cellOf(role, resource).status].label }}</span>
+                                    </button>
+                                    <span v-else class="text-xs text-slate-400" title="Sem célula na planta: fica como está no código">—</span>
+                                </td>
+                                <td class="py-1.5 text-xs">
+                                    <button v-for="endpoint in checkedBy(resource)" :key="endpoint.id" type="button" class="mr-2 font-mono hover:underline" @click="select('endpoint:' + endpoint.id)">{{ endpoint.id }} <span class="text-slate-400">({{ endpoint.permission.split(":")[1] }})</span></button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="text-xs text-slate-500">Cada célula diz o que o papel pode fazer no recurso. As que a planta não lista ficam como estão no código.</p>
             </section>
 
             <!-- Código -->

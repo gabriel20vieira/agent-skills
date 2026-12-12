@@ -165,8 +165,10 @@ function planCommand(ctx, action, slug, options) {
             }
             for (const id of result.missing) console.log(`missing: ${id}`)
             for (const id of result.leftover) console.log(`leftover: ${id}`)
-            console.log(result.missing.length || result.leftover.length ? `${result.missing.length} missing, ${result.leftover.length} leftover` : "The code matches the blueprint")
-            return result.missing.length || result.leftover.length ? 1 : 0
+            report(result)
+            const failed = result.missing.length + result.leftover.length + result.problems.length
+            console.log(failed ? `${result.missing.length} missing, ${result.leftover.length} leftover, ${result.problems.length} rule problems` : "The code matches the blueprint")
+            return failed ? 1 : 0
         }
         case "status": {
             setPlanStatus({ ...ctx, slug, status: options.status ?? options.to })

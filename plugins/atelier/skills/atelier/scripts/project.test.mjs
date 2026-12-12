@@ -111,7 +111,7 @@ test("detects package manager, checks, schema, tenant, permissions, encryption, 
     assert.deepEqual(profile.encryption, { types: ["encrypted"], backupList: "server/utils/backup.ts#TABLES" })
     assert.deepEqual(profile.migrations, { kind: "push+sql", dir: "server/db/migrations", pattern: "NNN_<slug>.sql", runner: "scripts/migrate.ts" })
     assert.deepEqual(profile.components, { dir: "app/components", prefix: "App", ui: "app/components/ui" })
-    assert.deepEqual(profile.rules.map((rule) => rule.id), ["endpoint-permission", "tenant-scope", "encrypted-in-backup", "migration-for-schema"])
+    assert.deepEqual(profile.rules.map((rule) => rule.id), ["endpoint-permission", "tenant-scope", "unique-per-tenant", "encrypted-in-backup", "migration-for-schema"])
 })
 
 test("checks come from docs/settings.md first, without notes or dev servers", () => {

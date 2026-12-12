@@ -7,7 +7,8 @@
 export const STATUSES = ["new", "change", "remove", "same"]
 export const DECISIONS = ["keep", "change", "remove"]
 export const FILE_ACTIONS = ["create", "change", "delete"]
-export const ITEM_LISTS = { screens: "screen", tables: "table", endpoints: "endpoint", services: "service", events: "event", jobs: "job", flows: "flow" }
+export const ITEM_LISTS = { screens: "screen", tables: "table", endpoints: "endpoint", services: "service", events: "event", jobs: "job", flows: "flow", roles: "role", migrations: "migration" }
+export const SCOPES = ["tenant"]
 export const LANGS = { ts: "TypeScript", js: "JavaScript", mjs: "JavaScript", vue: "Vue", php: "PHP", py: "Python", rs: "Rust", go: "Go", java: "Java", kt: "Kotlin", cs: "C#", rb: "Ruby", swift: "Swift", dart: "Dart", json: "JSON", sql: "SQL" }
 const FILE_STATUS = { create: "new", change: "change", delete: "remove" }
 
@@ -64,6 +65,14 @@ export function buildGraph(plan) {
     for (const service of plan.services ?? []) add(`service:${service.id}`, "service", service.id, service)
     for (const event of plan.events ?? []) add(`event:${event.id}`, "event", event.id, event)
     for (const job of plan.jobs ?? []) add(`job:${job.id}`, "job", job.id, job)
+    for (const role of plan.roles ?? []) add(`role:${role.id}`, "role", role.label ?? role.id, role)
+    // A cell of the permission matrix: what a role may do on a resource.
+    for (const cell of plan.permissions ?? []) add(`permission:${cell.role}.${cell.resource}`, "permission", `${cell.role} · ${cell.resource}`, cell).deps.add(`role:${cell.role}`)
+    // A migration is for the schema changes it carries: it falls when all of them fall.
+    for (const migration of plan.migrations ?? []) {
+        const node = add(`migration:${migration.id}`, "migration", migration.id, migration)
+        for (const id of migration.for ?? []) node.soft.add(id)
+    }
     for (const flow of plan.flows ?? []) {
         const node = add(`flow:${flow.id}`, "flow", flow.label ?? flow.id, { ...flow, status: flow.status ?? (flow.feature ? "new" : "change") })
         for (const step of flatSteps(flow.steps)) for (const id of [step.from, step.to]) if (id && id !== node.id) node.deps.add(id)
@@ -182,7 +191,27 @@ export function validatePlan(plan) {
             if (column.ref && !(plan.tables ?? []).some((other) => other.id === column.ref.split(".")[0])) problems.push(`column:${table.id}.${column.name} references ${column.ref}, which is not in the blueprint`)
         }
     }
-    for (const endpoint of plan.endpoints ?? []) if (endpoint.id && !isEndpoint(endpoint.id)) warnings.push(`endpoint "${endpoint.id}" should read "METHOD /path"`)
+    for (const endpoint of plan.endpoints ?? []) {
+        if (endpoint.id && !isEndpoint(endpoint.id)) warnings.push(`endpoint "${endpoint.id}" should read "METHOD /path"`)
+        if (endpoint.permission && !/^[\w.-]+:\w+$/.test(endpoint.permission)) warnings.push(`endpoint:${endpoint.id} permission "${endpoint.permission}" should read "resource:action"`)
+        if (endpoint.scope && !SCOPES.includes(endpoint.scope)) problems.push(`invalid scope "${endpoint.scope}" in endpoint:${endpoint.id} (${SCOPES.join(", ")})`)
+    }
+    for (const table of plan.tables ?? []) {
+        if (table.scope && !SCOPES.includes(table.scope)) problems.push(`invalid scope "${table.scope}" in table:${table.id} (${SCOPES.join(", ")})`)
+        for (const column of table.columns ?? []) {
+            if (column.lookup && !(table.columns ?? []).some((other) => other.name === column.lookup)) problems.push(`column:${table.id}.${column.name} has lookup ${column.lookup}, which is not a column of ${table.id}`)
+            if (column.lookup && !column.encrypted) warnings.push(`column:${table.id}.${column.name} has a lookup hash but is not encrypted`)
+        }
+    }
+    for (const cell of plan.permissions ?? []) {
+        if (!cell.role || !cell.resource) {
+            problems.push("permission without role or resource")
+            continue
+        }
+        claim(`permission:${cell.role}.${cell.resource}`)
+        if (!Array.isArray(cell.actions)) problems.push(`permission:${cell.role}.${cell.resource} needs actions (a list, empty for none)`)
+        if (cell.status && !STATUSES.includes(cell.status)) problems.push(`invalid status "${cell.status}" in permission:${cell.role}.${cell.resource}`)
+    }
     for (const file of plan.files ?? []) {
         if (!file.path) {
             problems.push("file without path")
@@ -206,7 +235,7 @@ export function validatePlan(plan) {
         if (node.feature && !known(`feature:${node.feature}`)) problems.push(`${node.id} belongs to feature ${node.feature}, which is not in the blueprint`)
         if (["endpoint", "service", "job"].includes(node.type)) check(node.id, node.item.uses, "uses")
         if (node.type === "file") check(node.id, node.item.implements, "implements")
-        if (node.type === "symbol") check(node.id, node.item.for, "is for")
+        if (node.type === "symbol" || node.type === "migration") check(node.id, node.item.for, "is for")
         if (node.type === "flow") check(node.id, flatSteps(node.item.steps).flatMap((step) => [step.from, step.to]).filter(Boolean), "has a step with")
     }
     // Something new must be built by some file.
@@ -229,6 +258,7 @@ function presentIds(current) {
     }
     for (const endpoint of current?.endpoints ?? []) have.add(`endpoint:${endpoint.id}`)
     for (const event of current?.events ?? []) have.add(`event:${event.id}`)
+    for (const migration of current?.migrations ?? []) have.add(`migration:${migration.id}`)
     for (const file of current?.files ?? []) {
         have.add(`file:${file.path}`)
         for (const { id } of fileSymbols(file)) have.add(id)
@@ -238,10 +268,10 @@ function presentIds(current) {
 
 /** The nodes an adapter can see in code: tables, columns, endpoints, events, files, and the
  * exported top-level symbols of files it read (not handlers, components or private symbols). */
-const KINDS_IN_STATE = { table: "tables", column: "tables", endpoint: "endpoints", event: "events", file: "files", symbol: "files" }
+const KINDS_IN_STATE = { table: "tables", column: "tables", endpoint: "endpoints", event: "events", migration: "migrations", file: "files", symbol: "files" }
 function comparable(node, have, current) {
     if (!current?.[KINDS_IN_STATE[node.type]]) return false
-    if (["table", "column", "endpoint", "event", "file"].includes(node.type)) return true
+    if (["table", "column", "endpoint", "event", "migration", "file"].includes(node.type)) return true
     if (node.type !== "symbol" || node.item.parent || node.item.visibility) return false
     if (["handler", "component"].includes(node.kind)) return false
     return have.has(`file:${node.item.file}`)
@@ -322,4 +352,110 @@ export function reviewText(plan, review = {}, slug = "") {
     if (adjust.size) lines.push(`ajustar: ${[...adjust.entries()].map(([id, gone]) => `${id} (sem ${gone.join(", ")})`).join("; ")}`)
     if (lines.length === 1) lines.push("(sem decisões)")
     return lines.join("\n")
+}
+
+// Project rules (the profile's `rules`): what each one asks, for briefs and the page.
+export const RULES = {
+    "endpoint-permission": "every endpoint checks a permission (resource:action) of the matrix",
+    "tenant-scope": "every endpoint under the tenant's route parameter, and every table with the tenant column, is scoped to the tenant",
+    "encrypted-in-backup": "a table with encrypted columns is in the backup list; encrypted values are summed, sorted and searched in code (or through a lookup hash)",
+    "migration-for-schema": "every schema change has its migration; a migration already applied is never edited",
+    "unique-per-tenant": "a unique code or slug of a tenant table is unique per tenant (an index with the tenant column)",
+}
+
+/** A path glob ("/api/auth/**", "/api/admin/*") as a test on endpoint paths. */
+function globTest(glob) {
+    const source = glob.split("**").map((part) => part.split("*").map((piece) => piece.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join("[^/]*")).join(".*")
+    return (path) => new RegExp(`^${source}$`).test(path)
+}
+
+/**
+ * The profile's rules on a blueprint. Without `current`, on the blueprint alone (plan check);
+ * with it, also against the code: `phase` "diff" before the build, "verify" after it.
+ */
+export function checkRules(plan, profile = {}, current = null, review = {}, phase = "check") {
+    const problems = []
+    const warnings = []
+    const rules = new Map((profile.rules ?? []).filter((rule) => rule.id).map((rule) => [rule.id, rule]))
+    if (!rules.size) return { problems, warnings }
+    const nodes = buildGraph(plan)
+    const { removed } = fall(nodes, removedByReview(review))
+    const alive = (id) => !removed.has(id) && nodes.get(id)?.status !== "remove"
+    const touched = (id) => alive(id) && ["new", "change"].includes(nodes.get(id).status)
+    const except = (rule) => (rule.except ?? []).map(globTest)
+    const path = (endpoint) => endpoint.id.split(" ")[1] ?? ""
+    const inCode = (endpoint) => current?.endpoints?.find((entry) => entry.id === endpoint.id)
+    const say = (list, id, text) => list.push(`rule ${id}: ${text}`)
+
+    if (rules.has("endpoint-permission")) {
+        const skip = except(rules.get("endpoint-permission"))
+        for (const endpoint of plan.endpoints ?? []) {
+            const id = `endpoint:${endpoint.id}`
+            if (!alive(id) || skip.some((test) => test(path(endpoint)))) continue
+            if (touched(id) && !endpoint.permission) say(problems, "endpoint-permission", `${id} has no permission`)
+            const code = inCode(endpoint)
+            if (code && endpoint.permission && code.permission !== endpoint.permission) say(problems, "endpoint-permission", `${id} checks ${code.permission ?? "no permission"} in the code, the blueprint says ${endpoint.permission}`)
+            const resource = endpoint.permission?.split(":")[0]
+            const known = new Set([...(current?.resources ?? []), ...(plan.permissions ?? []).map((cell) => cell.resource)])
+            if (resource && current?.resources && !known.has(resource)) say(warnings, "endpoint-permission", `${id} uses resource ${resource}, which is not in the permission matrix: add its cells to permissions`)
+        }
+    }
+
+    const tenant = profile.tenant
+    if (rules.has("tenant-scope") && tenant) {
+        const skip = except(rules.get("tenant-scope"))
+        for (const endpoint of plan.endpoints ?? []) {
+            const id = `endpoint:${endpoint.id}`
+            if (!alive(id) || skip.some((test) => test(path(endpoint)))) continue
+            const routed = tenant.routeParam && path(endpoint).includes(`/:${tenant.routeParam}`)
+            if (touched(id) && routed && endpoint.scope !== "tenant") say(problems, "tenant-scope", `${id} is under :${tenant.routeParam}: mark scope "tenant" and check it with ${(tenant.guard ?? []).join(" or ") || "the tenant guard"}`)
+            const code = inCode(endpoint)
+            if (code && endpoint.scope === "tenant" && code.scope !== "tenant") say(problems, "tenant-scope", `${id} does not check the tenant in the code`)
+        }
+        for (const table of plan.tables ?? []) {
+            const id = `table:${table.id}`
+            if (!touched(id) || table.id === tenant.table) continue
+            const hasColumn = (table.columns ?? []).some((column) => column.name === tenant.column && alive(`column:${table.id}.${column.name}`))
+            if (hasColumn && table.scope !== "tenant") say(problems, "tenant-scope", `${id} has ${tenant.column}: mark scope "tenant"`)
+            if (!hasColumn && table.scope === "tenant") say(problems, "tenant-scope", `${id} is scoped to the tenant but has no ${tenant.column} column`)
+            if (!hasColumn && !table.scope && table.status === "new") say(warnings, "tenant-scope", `${id} is new and has no ${tenant.column}: is it really shared by every ${tenant.table.replace(/s$/, "")}?`)
+        }
+    }
+
+    if (rules.has("encrypted-in-backup")) {
+        const list = profile.encryption?.backupList ?? "the backup list"
+        for (const table of plan.tables ?? []) {
+            if (!alive(`table:${table.id}`)) continue
+            const encrypted = (table.columns ?? []).filter((column) => column.encrypted && alive(`column:${table.id}.${column.name}`))
+            if (!encrypted.length) continue
+            const fresh = encrypted.filter((column) => nodes.get(`column:${table.id}.${column.name}`).status === "new")
+            if (fresh.length && table.backup !== true) say(problems, "encrypted-in-backup", `table:${table.id} has encrypted columns: mark backup: true and add it to ${list}`)
+            for (const column of fresh) if (!column.lookup) say(warnings, "encrypted-in-backup", `column:${table.id}.${column.name} is encrypted: sums, sorting and search happen in code; add a lookup hash to find rows by it`)
+            const backup = current?.backup
+            if (backup && table.backup && !backup.some((name) => name === table.id || name === table.id.replace(/_(\w)/g, (_, letter) => letter.toUpperCase()))) say(problems, "encrypted-in-backup", `table:${table.id} is not in ${list}`)
+        }
+    }
+
+    if (rules.has("migration-for-schema")) {
+        const migrations = (plan.migrations ?? []).filter((migration) => alive(`migration:${migration.id}`))
+        const covered = new Set(migrations.flatMap((migration) => migration.for ?? []))
+        for (const node of nodes.values()) {
+            if (!["table", "column"].includes(node.type) || removed.has(node.id) || node.status === "same") continue
+            const table = node.type === "column" ? `table:${node.item.table}` : node.id
+            if (!covered.has(node.id) && !covered.has(table)) say(problems, "migration-for-schema", `${node.id} is ${node.status} but no migration is for it`)
+        }
+        const applied = new Set((current?.migrations ?? []).map((migration) => migration.id))
+        for (const migration of migrations) {
+            if (migration.status === "change" && (!current || applied.has(migration.id))) say(problems, "migration-for-schema", `migration:${migration.id} is already applied: never edit it, add a new one`)
+            if (migration.status === "new" && applied.has(migration.id) && phase === "diff") say(warnings, "migration-for-schema", `migration:${migration.id} is new but a file with that name exists`)
+        }
+    }
+
+    if (rules.has("unique-per-tenant") && tenant) {
+        for (const table of plan.tables ?? []) {
+            if (table.scope !== "tenant" || !touched(`table:${table.id}`)) continue
+            for (const column of table.columns ?? []) if (column.unique && touched(`column:${table.id}.${column.name}`)) say(warnings, "unique-per-tenant", `column:${table.id}.${column.name} is unique across tenants: use a unique index with ${tenant.column}`)
+        }
+    }
+    return { problems: [...new Set(problems)], warnings: [...new Set(warnings)] }
 }
