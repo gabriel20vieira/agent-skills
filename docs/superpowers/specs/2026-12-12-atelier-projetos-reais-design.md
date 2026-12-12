@@ -42,7 +42,7 @@ Nenhum deriva do `web-foundation`.
 1. **O template deixa de ser a base.** O atelier passa a ter um adaptador genérico
    `nuxt-drizzle`; o `web-foundation` fica como um perfil dele (as suas pastas e convenções), não
    como a única forma reconhecida.
-2. **Um perfil por projeto**, `docs/mocks/project.json`, gerado por `init` a partir do que o
+2. **Um perfil por projeto**, `docs/mocks/project.json` (decidido pelo utilizador, 2026-12-12), gerado por `init` a partir do que o
    adaptador deteta e editável pelo utilizador. É dele que saem o package manager, os checks, o
    âmbito por empresa, as permissões, as migrações, os componentes e as regras.
 3. **A planta ganha** âmbito por empresa, colunas cifradas, migrações, estados e sequências, e uma
@@ -194,7 +194,7 @@ de conferência que o checker lê.
 
 ## 11. Por decidir com o utilizador
 
-1. Onde vive o perfil: `docs/mocks/project.json` (proposta) ou uma secção no `docs/settings.md`.
+1. ~~Onde vive o perfil~~: decidido, `docs/mocks/project.json` (2026-12-12).
 2. Copiar o `.env` para as worktrees (`--env`) ou ficar só com checks sem ambiente.
 3. A ordem das fases (secção 12).
 
