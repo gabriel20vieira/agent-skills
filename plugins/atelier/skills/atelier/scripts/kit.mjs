@@ -5,6 +5,7 @@ import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { darkTokensFromCss, DEFAULT_TOKENS, MOTION_CSS, renderThemeCss, themeBlock, tokensFromCss, tokensFromJson } from "./theme.mjs"
 import { checkPlans } from "./plan.mjs"
+import { projectComponents, readProfile } from "./project.mjs"
 import { BASE_THEME, loadTheme, readThemes, themePaths, themeProblems, writeBaseTheme } from "./themes.mjs"
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -366,7 +367,7 @@ function renderIndexHtml({ registry, components, shotsDir, loose = [] }) {
     const tabButtons = Object.keys(TABS).map((tab, at) => `<button type="button" role="tab" id="tab-${tab}" aria-controls="${tab}" aria-selected="${at === 0}">${t.tabs[tab]} <span class="count">${rows[tab].length}</span></button>`).join("\n")
     const tabSections = Object.keys(TABS).map((tab, at) => `<section id="${tab}" role="tabpanel" aria-labelledby="tab-${tab}" data-tab="${tab}"${at ? " hidden" : ""}>\n`
         + (rows[tab].length ? `<ul>\n${rows[tab].join("\n")}\n</ul>` : `<p class="meta">${tab === "propostas" && !registry.mocks.length ? t.none : t.emptyTab}</p>`) + "\n</section>").join("\n")
-    const componentRows = components.map((entry) => `<tr><td><code>${escapeHtml(entry.name)}</code>${entry.unused ? ` <span class="status">${t.unused}</span>` : ""}</td>`
+    const componentRows = components.map((entry) => `<tr><td><code>${escapeHtml(entry.name)}</code>${entry.unused ? ` <span class="status">${t.unused}</span>` : ""}${entry.project ? `<br><span class="meta">${escapeHtml(entry.project)}</span>` : ""}</td>`
         + `<td>${escapeHtml(entry.description ?? "")}</td><td>${(entry.usedBy ?? []).map((file) => `<a href="${escapeHtml(file.startsWith("components/") ? `_kit/${file}` : file)}">${escapeHtml(file)}</a>`).join(", ")}</td></tr>`)
     return `<!doctype html>
 <html lang="${escapeHtml(registry.lang)}">
@@ -511,10 +512,16 @@ function analyse({ root, dir }) {
         warnings.push(...designWarnings(code, entry.file))
         for (const name of usedComponents(code, others)) usedBy.get(name).push(entry.file)
     }
+    // A mock component named like one of the project's (AppTable) stands for it: the brief of
+    // the ui area points at that file instead of asking for a new component.
+    const own = new Map(projectComponents(root, readProfile({ root, dir })).map((item) => [item.name, item.file]))
     const nextComponents = components.map((entry) => {
         const used = usedBy.get(entry.name) ?? []
-        const { unused, ...rest } = entry
-        return used.length ? { ...rest, usedBy: used } : { ...rest, usedBy: [], unused: true }
+        const { unused, project, ...rest } = entry
+        const file = project && existsSync(join(root, project)) ? project : own.get(entry.name)
+        if (project && !existsSync(join(root, project))) warnings.push(`component ${entry.name}: project file ${project} not found`)
+        const linked = file ? { ...rest, project: file } : rest
+        return used.length ? { ...linked, usedBy: used } : { ...linked, usedBy: [], unused: true }
     })
     for (const entry of nextComponents) if (entry.unused) warnings.push(`unused component: ${entry.name}`)
     if (JSON.stringify(nextComponents) !== JSON.stringify(components)) writes.set(p.components, JSON.stringify(nextComponents, null, 4) + "\n")

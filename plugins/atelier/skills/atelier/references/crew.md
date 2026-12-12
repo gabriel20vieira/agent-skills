@@ -58,9 +58,12 @@ as two passes with their own plan.
 
 ## Common start
 
-1. **Clean tree.** Run `git status --porcelain`. If anything is uncommitted, stop and ask the
-   user to commit or stash it. The run starts from the current branch: if `git.baseBranch` in
-   `docs/settings.md` is set and you are on another branch, ask the user before going on.
+1. **Clean tree and start branch.** Run `git status --porcelain`. If anything is uncommitted,
+   stop and ask the user to commit or stash it. `node "$CREW" base` says where the run should
+   start: `git.integrationBranch` of `docs/settings.md` (where forks and runs are merged, e.g.
+   `development`), else `git.baseBranch`, else the current branch. When it says `ask: true`
+   (you are on another branch), ask the user which one before going on; the run's result is
+   merged into the branch the user is on at the end.
 2. **Context.** Read `CLAUDE.md`, the README and the project's specs, plans and earlier
    decisions under `docs/` (`references/crew-docs.md`). Specs and docs come first: they say what
    was already decided. Then choose the skills from this session's skills and plugins that
@@ -68,7 +71,12 @@ as two passes with their own plan.
    missing. Read `docs/settings.md`: for each setting the run will use (`crew.models`,
    `crew.limits`, `git.deleteMergedBranches`, `docs.language`, `checks.beforeCommit`) that is
    empty or missing, ask the user now, in one question, and have the first scribe write the
-   answers there.
+   answers there. Read the project's profile (`docs/mocks/project.json`, or
+   `node "$ATELIER" project detect`): its `install`, `checks` and `rules` drive the run.
+   **Tests.** Ask developers for tests (`Tests: write`) only when the project has a test
+   framework (a `test` script, a test folder, test files) or the blueprint has a test piece;
+   otherwise `Tests: none` and the profile's checks are the verification. Never add a test
+   framework the user did not ask for.
 3. **Plan.** With an approved blueprint (`references/plan.md`), the plan comes from it:
    `node "$ATELIER" plan briefs <slug>` gives one area per build area, with its files and
    every symbol; each brief's task is that text, plus `Read first:` the blueprint
@@ -84,17 +92,28 @@ as two passes with their own plan.
 
 5. **Worktrees.** One area per task group that touches its own files; two areas never touch
    the same files. From anywhere in the repo:
-   `node "$CREW" start <runId> <area...> --install "<install command, e.g. npm ci>"`.
+   `node "$CREW" start <runId> <area...> --from <start branch> --env .env`.
+   `--from` is the branch chosen in step 1. Without `--install` it runs the profile's `install`
+   (`bun install --frozen-lockfile`, `npm ci`...) in each area; `--no-install` skips it.
+   `--env` copies the project's `.env` (and any other env file git ignores) into every
+   worktree, so checks that need the database run there; it refuses a file git does not
+   ignore, the copies are never committed and go with the worktree at cleanup. Leave `--env`
+   out when the project has no env file or the user does not want it copied.
    It prints the base commit, the run branch (`crew/<runId>/run`) and its worktree
    (`runPath`), and one worktree path and branch per area (`<repo>-crew/<runId>/<area>`, next
    to the repo); use the paths exactly as printed. It refuses a dirty tree, a reused run id
-   and unsafe names, and leaves nothing behind when it fails. Each area's check commands
-   come from `checks.beforeCommit` first, then the project's `package.json` scripts, README
-   and `CLAUDE.md`.
+   and unsafe names, and leaves nothing behind when it fails. Each area's check commands are
+   the profile's `checks` (from `checks.beforeCommit`, else the `package.json` scripts, else
+   `nuxi typecheck` and the build). No agent runs a dev server in a worktree: two runs and
+   the user's own server would fight over the ports. Browser checks happen in your checkout,
+   after the run is merged.
 6. **Launch.** For each area, one developer per piece, in the background and within
    `crew.limits`. Pieces that touch the same files run one after another; pieces on
    different files may run at the same time, even in the same worktree. Every brief carries
-   `Mode: code`, the worktree path, the piece's files, `Model:`, `Skills:` and `Read first:`.
+   `Mode: code`, the worktree path, the piece's files, `Check:` (the profile's checks),
+   `Tests:`, `Model:`, `Skills:` and `Read first:`. With a blueprint, the brief's task is its
+   `plan briefs` text, which carries the project rules and, for `ui`, the project's components
+   to use.
 7. **Monitor.** Keep your own list of the agents you launched and their state. When one
    finishes, read its report and tell the user in a line or two what it did. An agent that
    ends without a report counts as failed: look at what it left. Developers never commit:
@@ -109,7 +128,8 @@ as two passes with their own plan.
    branch into `crew/<runId>/run` in the run worktree and lists `merged` and `conflicts`.
    Resolve a trivial conflict there yourself; otherwise ask the user.
 9. **Final check.** Launch a checker in `check` mode on the run worktree with the project's
-   full check and test commands. With a blueprint, also run `node "$ATELIER" plan verify <slug>`
+   full checks (`checks.full` in `docs/settings.md` when set, else the profile's `checks`, and
+   the tests when the project has them). With a blueprint, also run `node "$ATELIER" plan verify <slug>`
    in the run worktree (`--dir` relative to it): anything missing or left over is a failure.
 10. **Review.** Read `git -C <runPath> diff <base>..HEAD` and judge it against the plan and the
     docs read in step 2. Decide `accepted` or `rejected`, with a one-line verdict.

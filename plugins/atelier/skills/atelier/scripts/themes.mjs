@@ -172,9 +172,25 @@ export function saveTheme({ root, dir, name, saveAs, label, light, dark, layout,
     })
 }
 
+/**
+ * Token names in the project's own words: map is { "--background": "--bg" } (the profile's
+ * theme.map); an empty value leaves the token out; tokens not in the map keep their name.
+ */
+export function renameTokens(tokens, map = {}) {
+    const names = Object.fromEntries(Object.entries(map).map(([from, to]) => [from.replace(/^--/, ""), to ? to.replace(/^--/, "") : null]))
+    const out = {}
+    for (const [key, value] of Object.entries(tokens)) {
+        const target = key in names ? names[key] : key
+        if (target) out[target] = value
+    }
+    return out
+}
+
 /** A theme in another format: web-theme (the web-foundation skill), css (:root and .dark) or tokens (JSON). */
-export function exportTheme({ root, dir, name, format = "web-theme" }) {
-    const { light, dark } = loadTheme({ root, dir, name })
+export function exportTheme({ root, dir, name, format = "web-theme", map = null }) {
+    const loaded = loadTheme({ root, dir, name })
+    const light = map ? renameTokens(loaded.light, map) : loaded.light
+    const dark = map ? renameTokens(loaded.dark, map) : loaded.dark
     const entry = readThemes({ root, dir }).themes.find((item) => item.name === name)
     const imports = (entry?.fonts ?? []).map((url) => `@import url("${url}");`)
     const block = (selector, tokens) => `${selector} {\n${Object.entries(tokens).map(([key, value]) => `    --${key}: ${value};`).join("\n")}\n}`

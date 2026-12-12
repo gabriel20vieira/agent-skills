@@ -13,7 +13,7 @@ O nome não pode ser `agent-skills`, que está reservado para os marketplaces da
 | Plugin | Onde | O que traz |
 |---|---|---|
 | `web-foundation` | raiz do repo | o template Nuxt 4 em `templates/nuxt-base/`, os módulos opcionais em `modules/` e as skills `web-*` em `skills/` |
-| `atelier` | `plugins/atelier/` | uma skill `atelier` por fases (brief, ecrãs, tema, planta, aprovação, construção, conferência); o kit para o browser (Vue 3, Tailwind, Lucide e Mermaid por CDN), o shell de componentes, a página da planta, os dados de temas; `atelier.mjs` (mocks, temas e `plan`), o adaptador web-foundation; três agentes (`developer`, `checker`, `scribe`), com o chat como coordenador, e `worktrees.mjs` |
+| `atelier` | `plugins/atelier/` | uma skill `atelier` por fases (brief, ecrãs, tema, planta, aprovação, construção, conferência); o kit para o browser (Vue 3, Tailwind, Lucide e Mermaid por CDN), o shell de componentes, a página da planta, os dados de temas; `atelier.mjs` (mocks, temas, `plan` e `project`), o perfil do projeto e o adaptador `nuxt-drizzle` (com o web-foundation como perfil); três agentes (`developer`, `checker`, `scribe`), com o chat como coordenador, e `worktrees.mjs` |
 | `docs-keeper` | `plugins/docs-keeper/` | a skill `docs-keeper`, as categorias e o formato dos docs, e `docs-index.mjs` |
 | `concluir` | `plugins/concluir/` | a skill `concluir`: a sessão coordenadora recolhe os forks, confirma com o utilizador o que está feito, revê, junta na branch de integração, corre a suite completa, faz push, abre o PR e limpa forks, worktrees e branches |
 
@@ -34,6 +34,8 @@ O nome não pode ser `agent-skills`, que está reservado para os marketplaces da
 - `docs/settings.md` guarda as preferências de trabalho; as skills dos plugins leem-no e
   perguntam uma vez o que estiver vazio.
 - O scribe do atelier segue o layout do docs-keeper quando este está instalado.
-- A planta do atelier lê o estado atual de um projeto web-foundation (schema, rotas, serviços,
-  eventos de realtime) pelo adaptador `scripts/adapters/web-foundation.mjs`.
+- A planta do atelier lê o estado atual de qualquer projeto Nuxt + Drizzle (schema, âmbito por
+  empresa, colunas cifradas, rotas com permissão, lógica, migrações) pelo adaptador
+  `scripts/adapters/nuxt-drizzle.mjs`, guiado pelo perfil `docs/mocks/project.json`
+  (`scripts/project.mjs`); o web-foundation é um perfil dele.
 - O índice de `docs/` no `CLAUDE.md` é escrito por `docs-index.mjs index`, nunca à mão.

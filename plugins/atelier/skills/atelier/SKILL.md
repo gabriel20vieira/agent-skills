@@ -43,7 +43,8 @@ A change of one or two files with nothing to decide needs none of this: just do 
 Everything the user looks at is in the project's mocks folder (`docs/mocks/` unless `--dir` says
 otherwise), served by `node "$ATELIER" serve` and listed in its `index.html`: mocks
 (`<slug>.html`), blueprints (`<slug>.plan.html` with `<slug>.plan.json`), themes (`_kit/themes/`)
-and the recorded choices and decisions (`mocks.json`). Working preferences (models, limits, git
+the recorded choices and decisions (`mocks.json`) and the project's profile (`project.json`:
+how the project is built and checked, `references/plan.md`). Working preferences (models, limits, git
 cleanup, checks before commit, docs language) are in the project's `docs/settings.md`
 (`references/crew-docs.md`).
 

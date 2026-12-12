@@ -48,6 +48,9 @@ or pick a whole theme. Details: `$REF/themes.md`.
 9. **Hand over.** `theme apply <name>` makes it the base of every mock. For the app:
    `theme export <name> --format web-theme` (web-foundation projects: then follow the
    `web-theme` skill), `--format css` (custom properties), or `--format tokens` (mobile apps).
+   When the project names its tokens its own way, `theme.map` in `project.json`
+   (`{ "--background": "--bg", "--ring": "" }`) renames them in the export (an empty name leaves
+   the token out); `--raw` exports the atelier's names.
 
 ## Rules
 

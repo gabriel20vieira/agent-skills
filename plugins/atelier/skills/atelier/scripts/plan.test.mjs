@@ -111,11 +111,13 @@ test("areas come from the path, a file's own area wins, removed files are left o
     const plan = clone()
     plan.files[5].area = "envio"
     const areas = Object.fromEntries(planAreas(plan).map((area) => [area.name, area.files.map((file) => file.path)]))
-    assert.deepEqual(areas.dados, ["server/db/schema/coupons.ts", "server/db/schema/shipping.ts"])
+    assert.deepEqual(areas.data, ["server/db/schema/coupons.ts", "server/db/schema/shipping.ts"])
     assert.deepEqual(areas.api, ["server/services/coupons.ts", "server/api/orders/[id]/coupon.post.ts"])
     assert.deepEqual(areas.ui, ["app/pages/checkout.vue"])
     assert.deepEqual(areas.envio, ["server/api/shipping-methods.get.ts"])
     assert.ok(!planAreas(plan, { "feature:envio": { action: "remove" } }).some((area) => area.name === "envio"))
+    plan.files[5].area = "partilhado"
+    assert.ok(planAreas(plan).some((area) => area.name === "shared" && area.files.some((file) => file.path === "server/api/shipping-methods.get.ts")), "older area names still work")
 })
 
 test("diff and verify against a current state", () => {
@@ -199,7 +201,7 @@ test("decisions: set, save from the page (unknown ids dropped), read as text, im
 test("briefs follow the areas and leave out what the user removed", () => {
     setDecision({ ...ctx, slug: "checkout", id: "symbol:CheckoutPage", action: "change", note: "show the discount" })
     const briefs = planBriefs({ ...ctx, slug: "checkout" })
-    assert.deepEqual(briefs.map((brief) => brief.name).sort(), ["api", "dados", "ui"])
+    assert.deepEqual(briefs.map((brief) => brief.name).sort(), ["api", "data", "ui"])
     const api = briefs.find((brief) => brief.name === "api").text
     assert.match(api, /function `applyCoupon\(orderId: number, code: string\): Promise<Order>`/)
     assert.match(api, /\n {4}1\. find/)

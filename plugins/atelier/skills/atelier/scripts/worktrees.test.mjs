@@ -1,11 +1,11 @@
 // node --test plugins/atelier/skills/atelier/scripts/worktrees.test.mjs
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, test } from "node:test"
-import { cleanupRun, crewRoot, finishRun, mergeRun, startRun } from "./worktrees.mjs"
+import { cleanupRun, crewRoot, finishRun, mergeRun, runBase, startRun } from "./worktrees.mjs"
 
 const cli = join(import.meta.dirname, "worktrees.mjs")
 
@@ -259,4 +259,66 @@ test("startRun opens the run worktree so docs can be committed during the run", 
     assert.deepEqual(result.merged, ["api"])
     assert.ok(existsSync(join(run.runPath, "docs", "decision.md")))
     assert.ok(existsSync(join(run.runPath, "api.txt")))
+})
+
+test("--env copies ignored files into every worktree, never into a commit, and cleanup takes them", () => {
+    const repo = makeRepo()
+    commitIn(repo, ".gitignore", ".env\n")
+    writeFileSync(join(repo, ".env"), "DATABASE_URL=mysql://test\n")
+    const run = startRun({ repo, runId: "r1", areas: ["api", "ui"], env: [".env"] })
+    for (const path of [run.runPath, ...run.worktrees.map((tree) => tree.path)]) {
+        assert.equal(readFileSync(join(path, ".env"), "utf8"), "DATABASE_URL=mysql://test\n")
+        assert.equal(git(path, "status", "--porcelain"), "")
+    }
+    commitIn(run.worktrees[0].path, "api.txt", "api\n")
+    mergeRun({ repo, runId: "r1" })
+    assert.equal(git(run.runPath, "ls-files", ".env"), "")
+    cleanupRun({ repo, runId: "r1" })
+    assert.ok(!existsSync(join(crewRoot(repo), "r1")))
+    assert.ok(existsSync(join(repo, ".env")), "the original stays")
+})
+
+test("--env refuses a file git does not ignore, or a missing one, and creates nothing", () => {
+    const repo = makeRepo()
+    writeFileSync(join(repo, "secrets.txt"), "x\n")
+    commitIn(repo, ".gitignore", "secrets.txt\n")
+    commitIn(repo, "plain.env", "x\n")
+    assert.throws(() => startRun({ repo, runId: "r1", areas: ["api"], env: ["missing.env"] }), /not a file/)
+    assert.throws(() => startRun({ repo, runId: "r1", areas: ["api"], env: ["plain.env"] }), /git does not ignore it/)
+    assert.deepEqual(branches(repo), ["main"])
+})
+
+test("--from starts the run from another branch; base reads the settings", () => {
+    const repo = makeRepo()
+    git(repo, "branch", "development")
+    commitIn(repo, "main-only.txt", "main\n")
+    assert.deepEqual(runBase({ repo }), { current: "main", integration: null, base: null, from: "main", ask: false })
+    mkdirSync(join(repo, "docs"), { recursive: true })
+    writeFileSync(join(repo, "docs", "settings.md"), "| Key | Value |\n|---|---|\n| `git.integrationBranch` | `development` | x |\n| `git.baseBranch` | `main` | x |\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "settings")
+    assert.deepEqual(runBase({ repo }), { current: "main", integration: "development", base: "main", from: "development", ask: true })
+    const run = startRun({ repo, runId: "r1", areas: ["api"], from: "development" })
+    assert.equal(run.base, git(repo, "rev-parse", "development"))
+    assert.ok(!existsSync(join(run.worktrees[0].path, "main-only.txt")))
+    assert.throws(() => startRun({ repo, runId: "r2", areas: ["api"], from: "nope" }), /--from nope: no such branch/)
+})
+
+test("cli: the profile's install runs unless --no-install, and --env takes several files", () => {
+    const repo = makeRepo()
+    commitIn(repo, ".gitignore", ".env\n.env.local\ninstalled.txt\n")
+    mkdirSync(join(repo, "docs", "mocks"), { recursive: true })
+    writeFileSync(join(repo, "docs", "mocks", "project.json"), JSON.stringify({ install: "node -e \"require('fs').writeFileSync('installed.txt','ok')\"" }))
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "profile")
+    writeFileSync(join(repo, ".env"), "A=1\n")
+    writeFileSync(join(repo, ".env.local"), "B=2\n")
+    const out = JSON.parse(execFileSync("node", [cli, "start", "r1", "api", "--env", ".env", ".env.local"], { cwd: repo, encoding: "utf8" }))
+    const path = out.worktrees[0].path
+    assert.ok(existsSync(join(path, "installed.txt")))
+    assert.deepEqual(out.env, [".env", ".env.local"])
+    assert.ok(existsSync(join(path, ".env.local")))
+    const skip = JSON.parse(execFileSync("node", [cli, "start", "r2", "api", "--no-install"], { cwd: repo, encoding: "utf8" }))
+    assert.ok(!existsSync(join(skip.worktrees[0].path, "installed.txt")))
+    assert.equal(skip.install, null)
 })

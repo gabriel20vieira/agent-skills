@@ -29,6 +29,10 @@ Versions live in `_kit/versions.json`; the project's theme in `_kit/theme.css`, 
    another mock could use (a list with actions, a stepped form, a status card, the project's
    navigation bar) becomes a component: `node "$MOCK" component <Name> --desc "..."`, then
    write it (`references/components.md`). Never paste a reusable block straight into a mock.
+   When the project has its own component for it, give the mock component the same name
+   (`node "$MOCK" project components` lists them, e.g. `AppTable`): the index links it to the
+   project's file and the `ui` brief says to use that file, not to build a new one. A new
+   component takes the project's prefix (`components.prefix` in `project.json`).
 4. **Write the mock.** `node "$MOCK" new <slug> --title "..." --variants A,B --options "A:X,Y;B:Y,Z"`
    (`--decisions "a|b|c"` keeps them in `mocks.json` for the record), then replace the
    placeholder content:

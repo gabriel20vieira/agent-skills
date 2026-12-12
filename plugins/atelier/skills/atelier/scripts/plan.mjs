@@ -4,8 +4,8 @@
 // Every function takes { root, dir }: the project root and the mocks folder relative to it.
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { buildGraph, DECISIONS, diffPlan, fall, fileSymbols, impact, planAreas, removedByReview, reviewText, validatePlan, verifyPlan } from "../assets/kit/plan.js"
-import { currentState as webFoundationState, detect as isWebFoundation } from "./adapters/web-foundation.mjs"
+import { buildGraph, checkRules, DECISIONS, RULES, diffPlan, fall, fileSymbols, impact, planAreas, removedByReview, reviewText, validatePlan, verifyPlan } from "../assets/kit/plan.js"
+import { projectState, readProfile } from "./project.mjs"
 import { buildIndex, headBlock, STATUSES, TEMPLATES } from "./kit.mjs"
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/
@@ -77,6 +77,7 @@ export function checkPlans({ root, dir, slug }) {
     const registry = readJson(join(base, "mocks.json"), { mocks: [], plans: [] })
     const problems = []
     const warnings = []
+    const profile = readProfile({ root, dir })
     for (const entry of registry.plans ?? []) {
         const name = entry.file.replace(/\.plan\.html$/, "")
         if (slug && name !== slug) continue
@@ -96,6 +97,10 @@ export function checkPlans({ root, dir, slug }) {
         const result = validatePlan(plan)
         problems.push(...result.problems.map((text) => `${entry.model}: ${text}`))
         warnings.push(...result.warnings.map((text) => `${entry.model}: ${text}`))
+        // The project's rules, on the blueprint alone.
+        const rules = checkRules(plan, profile, null, entry.review ?? {})
+        problems.push(...rules.problems.map((text) => `${entry.model}: ${text}`))
+        warnings.push(...rules.warnings.map((text) => `${entry.model}: ${text}`))
         if (plan.mock && !registry.mocks?.some((mock) => mock.file === `${plan.mock.replace(/\.html$/, "")}.html`)) problems.push(`${entry.model}: mock ${plan.mock} is not in mocks.json`)
         const nodes = buildGraph(plan)
         for (const id of Object.keys(entry.review ?? {})) if (!nodes.has(id)) warnings.push(`${entry.file}: decision on ${id}, which is no longer in the blueprint`)
@@ -189,20 +194,25 @@ export function resolvePlan({ root, dir, slug }) {
     return { removed: [...removed.keys()], adjust: [...adjust.keys()], changes }
 }
 
-/** The project's current state through the first adapter that recognises it (null if none). */
-export function currentState({ root }) {
-    if (isWebFoundation(root)) return { adapter: "web-foundation", ...webFoundationState(root) }
-    return null
+/** The project's current state through its profile's adapter (null when none applies). */
+export function currentState({ root, dir = "docs/mocks" }) {
+    return projectState({ root, dir })
 }
 
-export function diffWithCode({ root, dir, slug, current = currentState({ root }) }) {
+export function diffWithCode({ root, dir, slug, current = currentState({ root, dir }) }) {
     if (!current) return { adapter: null, problems: [], warnings: ["no adapter recognises this project: compare the blueprint with the code by reading it"] }
-    return { adapter: current.adapter, ...diffPlan(readPlan({ root, dir, slug }), current) }
+    const plan = readPlan({ root, dir, slug })
+    const diff = diffPlan(plan, current)
+    const rules = checkRules(plan, readProfile({ root, dir }), current, getReview({ root, dir, slug }), "diff")
+    return { adapter: current.adapter, problems: [...diff.problems, ...rules.problems], warnings: [...diff.warnings, ...rules.warnings] }
 }
 
-export function verifyBuild({ root, dir, slug, current = currentState({ root }) }) {
-    if (!current) return { adapter: null, missing: [], leftover: [], note: "no adapter recognises this project: verify by reading the code" }
-    return { adapter: current.adapter, ...verifyPlan(readPlan({ root, dir, slug }), current, getReview({ root, dir, slug })) }
+export function verifyBuild({ root, dir, slug, current = currentState({ root, dir }) }) {
+    if (!current) return { adapter: null, missing: [], leftover: [], problems: [], note: "no adapter recognises this project: verify by reading the code" }
+    const plan = readPlan({ root, dir, slug })
+    const review = getReview({ root, dir, slug })
+    const rules = checkRules(plan, readProfile({ root, dir }), current, review, "verify")
+    return { adapter: current.adapter, ...verifyPlan(plan, current, review), problems: rules.problems, warnings: rules.warnings }
 }
 
 const signatureLine = (symbol, depth) => `${"  ".repeat(depth)}- ${symbol.kind} \`${symbol.signature ?? symbol.name}\`${symbol.status && symbol.status !== "new" ? ` (${symbol.status})` : ""}${symbol.doc ? ` - ${symbol.doc}` : ""}`
@@ -227,6 +237,7 @@ export function planBriefs({ root, dir, slug }) {
     const review = getReview({ root, dir, slug })
     const nodes = buildGraph(plan)
     const { removed } = fall(nodes, removedByReview(review))
+    const profile = readProfile({ root, dir })
     return planAreas(plan, review).map(({ name, files }) => {
         const built = [...new Set(files.flatMap((file) => [...(file.implements ?? []), ...fileSymbols(file).flatMap(({ symbol }) => symbol.for ?? [])]))].filter((id) => !removed.has(id))
         const lines = [`Area: ${name}`, `Blueprint: ${slug}.plan.json (${plan.title})`, "", "Items (new unless marked):"]
@@ -235,7 +246,10 @@ export function planBriefs({ root, dir, slug }) {
             if (!node) continue
             const item = node.item
             const detail = node.type === "table" ? ` - ${(item.columns ?? []).filter((column) => !removed.has(`column:${item.id}.${column.name}`)).map((column) => `${column.name} ${column.type ?? ""}`.trim()).join(", ")}`
-                : node.type === "endpoint" ? `${item.auth ? ` - auth ${item.auth}` : ""}${item.body ? ` - body ${item.body}` : ""}${item.returns ? ` - returns ${item.returns}` : ""}`
+                : node.type === "endpoint" ? `${item.permission ? ` - permission ${item.permission}` : ""}${item.scope ? ` - scope ${item.scope}` : ""}${item.auth ? ` - auth ${item.auth}` : ""}${item.body ? ` - body ${item.body}` : ""}${item.returns ? ` - returns ${item.returns}` : ""}`
+                    : node.type === "state" ? ` - ${(item.values ?? []).join(" | ")}; ${(item.transitions ?? []).map((transition) => `${transition.from} -> ${transition.to}${transition.by ? ` by ${transition.by}` : ""}`).join(", ")}`
+                    : node.type === "sequence" ? ` - ${item.format ?? ""}${item.table ? ` in ${item.table}` : ""}${item.scope ? ` per ${item.scope}` : ""}${item.reset ? `, reset ${item.reset}` : ""}`
+                    : node.type === "migration" ? `${item.file ? ` - ${item.file}` : ""}${item.for?.length ? ` - for ${item.for.join(", ")}` : ""}`
                     : item.doc ? ` - ${item.doc}` : ""
             lines.push(`- ${id}${node.status !== "new" ? ` (${node.status})` : ""}${detail}`)
         }
@@ -247,6 +261,17 @@ export function planBriefs({ root, dir, slug }) {
         }
         const changes = Object.entries(review).filter(([id, value]) => value.action === "change" && files.some((file) => id === `file:${file.path}` || fileSymbols(file).some((entry) => entry.id === id)))
         if (changes.length) lines.push("", "User changes to apply:", ...changes.map(([id, value]) => `- ${id}: ${value.note ?? ""}`))
+        if (name === "ui") {
+            // The components the blueprint's mocks use: the project's own, and the new ones.
+            const mocks = new Set([plan.mock, ...(plan.screens ?? []).map((screen) => screen.mock)].filter(Boolean).map((mock) => `${mock.replace(/\.html$/, "")}.html`))
+            const used = readJson(join(root, dir, "_kit", "components.json"), []).filter((entry) => (entry.usedBy ?? []).some((file) => mocks.has(file)))
+            const mine = used.filter((entry) => entry.project)
+            const fresh = used.filter((entry) => !entry.project)
+            if (mine.length) lines.push("", "Project components the mocks use (use these, do not copy them):", ...mine.map((entry) => `- ${entry.name}: ${entry.project}`))
+            if (fresh.length) lines.push("", `New components from the mocks (build them in ${profile.components?.dir ?? "the components folder"}${profile.components?.prefix ? ` with the ${profile.components.prefix} prefix` : ""}):`, ...fresh.map((entry) => `- ${entry.name}${entry.description ? ` - ${entry.description}` : ""} (mock: _kit/${entry.file})`))
+        }
+        const rules = (profile.rules ?? []).map((rule) => (rule.id ? `- ${rule.id}: ${RULES[rule.id] ?? ""}${rule.except?.length ? ` (except ${rule.except.join(", ")})` : ""}` : `- ${rule.text}`))
+        if (rules.length) lines.push("", "Project rules:", ...rules)
         return { name, files: files.map((file) => file.path), text: lines.join("\n") }
     })
 }

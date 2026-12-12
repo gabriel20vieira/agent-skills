@@ -21,10 +21,20 @@ A blueprint ("planta") is the whole change as one JSON model, drawn in the brows
   Decisions are saved in `mocks.json`; Claude reads them with `plan decisions`.
 
 The approved blueprint is the build's specification: `plan briefs` turns it into one brief
-per area for the crew, and `plan verify` checks the code against it after the merge. For
-projects built from the web-foundation template an adapter reads the current schema, routes,
-services, realtime events and exported symbols, so `plan diff` and `plan verify` compare with
-the real code.
+per area for the crew, and `plan verify` checks the code against it after the merge. Each
+project gets a profile (`docs/mocks/project.json`, written by `init`, yours to edit): package
+manager and checks, schema, tenant scope, permissions, encrypted columns, migrations and
+components. Through it the `nuxt-drizzle` adapter reads any Nuxt + Drizzle project (tables with
+tenant scope and encrypted columns, routes with the permission and scope each handler checks,
+logic files, migrations, exported symbols), and the web-foundation template is one profile of
+it, with its realtime events, so `plan diff` and `plan verify` compare with the real code.
+The blueprint also holds tenant scope, encrypted columns, migrations and the role × resource
+permission matrix (its own tab), and the profile's rules (every endpoint checks a permission,
+tenant routes and tables are scoped, encrypted tables are in the backup, every schema change has
+a migration) are checked by `plan check`, `plan diff` and `plan verify` and go into the briefs.
+State machines of a column are drawn as state diagrams, numbering formats are listed, mock
+components named like the project's (`AppTable`) point the `ui` brief at the project's file, and
+`theme export` writes the project's own token names (`theme.map`).
 
 ## Mocks and themes
 
@@ -61,7 +71,7 @@ once, never switch it:
 | Role | Agent | Default model | Function |
 |---|---|---|---|
 | coordinator | this chat | the one you chose | understand, decompose, decide what runs in parallel, brief, review, commit accepted work, merge, verdict |
-| developer | `atelier:developer` | Sonnet | one concrete task: code with tests, or one slice of a corpus read and reported with citations |
+| developer | `atelier:developer` | Sonnet | one concrete task: code (with tests when the project has them), or one slice of a corpus read and reported with citations |
 | checker | `atelier:checker` | Haiku | runs checks, locates code, confirms claims against sources |
 | scribe | `atelier:scribe` | Opus | writes every decision and the run log to `docs/*.md`; creates `CLAUDE.md` if missing |
 
@@ -114,7 +124,8 @@ node <plugin>/skills/atelier/scripts/atelier.mjs theme new oceano --brand "#0e74
 node <plugin>/skills/atelier/scripts/atelier.mjs new amostra --title "Amostra" --themes "*"
 node <plugin>/skills/atelier/scripts/atelier.mjs theme export oceano --format web-theme
 node <plugin>/skills/atelier/scripts/atelier.mjs status checkout aprovada    # proposta > aprovada > implementada | arquivada
-node <plugin>/skills/atelier/scripts/atelier.mjs plan current                 # the project's state, through an adapter
+node <plugin>/skills/atelier/scripts/atelier.mjs project detect               # the project's profile (project write saves it)
+node <plugin>/skills/atelier/scripts/atelier.mjs plan current                 # the project's state, through the profile's adapter
 node <plugin>/skills/atelier/scripts/atelier.mjs plan new checkout --title "Checkout" --mock checkout
 node <plugin>/skills/atelier/scripts/atelier.mjs plan check checkout
 node <plugin>/skills/atelier/scripts/atelier.mjs plan diff checkout
@@ -123,7 +134,8 @@ node <plugin>/skills/atelier/scripts/atelier.mjs plan impact checkout --id table
 node <plugin>/skills/atelier/scripts/atelier.mjs plan resolve checkout        # apply the removals to the model
 node <plugin>/skills/atelier/scripts/atelier.mjs plan briefs checkout         # one brief per build area
 node <plugin>/skills/atelier/scripts/atelier.mjs plan verify checkout         # the code against the blueprint
-node <plugin>/skills/atelier/scripts/worktrees.mjs start <runId> <area...>    # the crew's worktrees (merge, cleanup, finish)
+node <plugin>/skills/atelier/scripts/worktrees.mjs base                       # where a run starts (integration branch, base branch or current)
+node <plugin>/skills/atelier/scripts/worktrees.mjs start <runId> <area...> --from <branch> --env .env   # the crew's worktrees, with the profile's install (merge, cleanup, finish)
 ```
 
 Shell components: `MockBar`, `MockFrame`, `MockVariant`, `MockOption`, `MockToast`, `MockModal`, `MockJson`,

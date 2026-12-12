@@ -31,13 +31,14 @@ import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { scale } from "../assets/kit/color.js"
 import { addComponent, applyTheme, ASPECT_KEYS, buildIndex, checkKit, getChoice, init, newMock, parseOptions, renderIndex, setChoice, setStatus, used, writeTheme } from "./kit.mjs"
+import { ensureLaunch, projectComponents, readProfile, writeProfile } from "./project.mjs"
 import { checkPlans, currentState, decisionsText, diffWithCode, newPlan, planBriefs, planImpact, readPlan, resolvePlan, saveReview, setDecision, setPlanStatus, verifyBuild, writePlanPage } from "./plan.mjs"
 import { launchEntry, startServer } from "./serve.mjs"
 import { findBrowser, takeShots } from "./shots.mjs"
 import { exportTheme, newTheme, readThemes, saveTheme, searchData, themeContrast } from "./themes.mjs"
 
-const USAGE = "Usage: atelier.mjs init | theme [list|new|presets|fonts|palettes|palette|contrast|apply|export] | new <slug> --title \"...\" [--themes a,b] | component <Name> --desc \"...\" | index | check [--strict] | used <slug> | status <slug> <status> | choice <slug> [--variant B --options \"Y,Z\" --theme t --mode dark --style style:id --colors palette:id] | plan [new|check|current|diff|impact|decisions|resolve|briefs|verify|status|page] <slug> | serve | shots <slug> [--themes a,b --style id --colors id]"
-const FLAGS = new Set(["update-shell", "strict"])
+const USAGE = "Usage: atelier.mjs init | theme [list|new|presets|fonts|palettes|palette|contrast|apply|export] | new <slug> --title \"...\" [--themes a,b] | component <Name> --desc \"...\" | index | check [--strict] | used <slug> | status <slug> <status> | choice <slug> [--variant B --options \"Y,Z\" --theme t --mode dark --style style:id --colors palette:id] | plan [new|check|current|diff|impact|decisions|resolve|briefs|verify|status|page] <slug> | project [detect|write|launch|components] | serve | shots <slug> [--themes a,b --style id --colors id]"
+const FLAGS = new Set(["update-shell", "strict", "raw"])
 const list = (value) => (value ?? "").split(",").map((item) => item.trim()).filter(Boolean)
 
 /** `theme <action>`: themes for mocks. Without an action, --from-css/--from-tokens rewrites the project's theme. */
@@ -96,7 +97,7 @@ function themeCommand(ctx, action, name, options) {
             return 0
         }
         case "export": {
-            const text = exportTheme({ ...ctx, name, format: options.format ?? "web-theme" })
+            const text = exportTheme({ ...ctx, name, format: options.format ?? "web-theme", map: options.raw ? null : readProfile(ctx).theme?.map ?? null })
             if (options.out) {
                 writeFileSync(resolve(ctx.root, options.out), text)
                 console.log(`Wrote ${resolve(ctx.root, options.out)}`)
@@ -164,8 +165,10 @@ function planCommand(ctx, action, slug, options) {
             }
             for (const id of result.missing) console.log(`missing: ${id}`)
             for (const id of result.leftover) console.log(`leftover: ${id}`)
-            console.log(result.missing.length || result.leftover.length ? `${result.missing.length} missing, ${result.leftover.length} leftover` : "The code matches the blueprint")
-            return result.missing.length || result.leftover.length ? 1 : 0
+            report(result)
+            const failed = result.missing.length + result.leftover.length + result.problems.length
+            console.log(failed ? `${result.missing.length} missing, ${result.leftover.length} leftover, ${result.problems.length} rule problems` : "The code matches the blueprint")
+            return failed ? 1 : 0
         }
         case "status": {
             setPlanStatus({ ...ctx, slug, status: options.status ?? options.to })
@@ -221,6 +224,29 @@ async function main(argv) {
         case "init": {
             const result = init({ ...ctx, lang: options.lang, fromCss: options["from-css"], fromTokens: options["from-tokens"], updateShell: options["update-shell"] })
             console.log(`Kit in ${resolve(root, dir)}: ${result.created.length} files created, ${result.kept.length} kept, ${result.removed.length} removed, theme ${result.theme}`)
+            const profile = writeProfile(ctx)
+            console.log(`${profile.created ? "Wrote" : "Kept"} the project profile ${profile.path} (adapter ${profile.profile.adapter ?? "none"}): review it`)
+            const launch = ensureLaunch(ctx)
+            if (launch.added.length) console.log(`Added ${launch.added.join(" and ")} to ${launch.path}`)
+            return 0
+        }
+        case "project": {
+            if (first === "write") {
+                const result = writeProfile(ctx)
+                console.log(`${result.created ? "Wrote" : "Updated"} ${result.path}`)
+                return 0
+            }
+            if (first === "launch") {
+                const result = ensureLaunch(ctx)
+                console.log(result.added.length ? `Added ${result.added.join(" and ")} to ${result.path}` : `${result.path} already has mocks and app`)
+                return 0
+            }
+            if (first === "components") {
+                for (const item of projectComponents(ctx.root, readProfile(ctx))) console.log(`${item.name}\t${item.file}`)
+                return 0
+            }
+            if (first && first !== "detect") throw new Error(`Unknown project action "${first}"\n${USAGE}`)
+            console.log(JSON.stringify(readProfile(ctx), null, 4))
             return 0
         }
         case "theme":
