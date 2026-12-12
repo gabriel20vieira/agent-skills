@@ -177,7 +177,8 @@ de conferência que o checker lê.
   `worktrees.mjs start` passa a aceitar `--env <ficheiro...>` para copiar ficheiros não
   versionados (o `.env`) para cada worktree; nunca são commitados (já estão no `.gitignore`), e são
   apagados com a worktree. Sem `--env`, os checks são só os que não precisam de ambiente
-  (`typecheck`, `build`). Decisão do utilizador (secção 11).
+  (`typecheck`, `build`). Decidido pelo utilizador (2026-12-12): a crew usa `--env` com o
+  `.env` do projeto; os checks com base de dados correm nas worktrees.
 - **Portas:** nenhum agente corre `dev` numa worktree; a verificação no browser é feita pelo
   coordenador no checkout principal, depois do merge da execução.
 
@@ -195,7 +196,7 @@ de conferência que o checker lê.
 ## 11. Por decidir com o utilizador
 
 1. ~~Onde vive o perfil~~: decidido, `docs/mocks/project.json` (2026-12-12).
-2. Copiar o `.env` para as worktrees (`--env`) ou ficar só com checks sem ambiente.
+2. ~~Ambiente nas worktrees~~: decidido, copiar o `.env` com `--env` (2026-12-12).
 3. A ordem das fases (secção 12).
 
 ## 12. Fases e fora de âmbito
