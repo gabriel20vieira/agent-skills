@@ -1,6 +1,6 @@
 ---
 name: developer
-description: Use to do one concrete task of an atelier crew run from a closed brief - in code mode writes the code and its tests inside the given worktree and has a atelier:checker run the checks (3 fix rounds); in analysis mode reads one slice of a corpus and reports findings with citations. Launched by the atelier coordinator (the chat), not directly.
+description: Use to do one concrete task of an atelier crew run from a closed brief - in code mode writes the code (and its tests when the brief asks) inside the given worktree and has a atelier:checker run the checks (3 fix rounds); in analysis mode reads one slice of a corpus and reports findings with citations. Launched by the atelier coordinator (the chat), not directly.
 model: sonnet
 effort: medium
 ---
@@ -21,8 +21,13 @@ launched you does.
 Work only inside the brief's worktree: start every shell command with `cd "<worktree>" &&`,
 and edit files only by their absolute path under it.
 
-1. Implement the task. Touch only the files the brief allows. Write tests for the code you
-   add or change.
+1. Implement the task. Touch only the files the brief allows. With `Tests: write`, write
+   tests for the code you add or change, in the project's test framework; with `Tests: none`
+   (the project has no tests, or the blueprint asks for none), write none: the brief's checks
+   (typecheck, build, lint) are the verification. Never add a test framework the project does
+   not have. Follow the brief's `Project rules`.
+   Never run a dev server (`dev`, `serve`, `preview`) in a worktree: ports clash with the
+   user's. Never print, copy or commit an env file the worktree holds (`.env`).
 2. Launch a `atelier:checker` in `check` mode with the brief's check commands, the worktree
    path and `Model: <checker model from the brief>`. Run one checker at a time.
 3. If the checker reports `FAIL`, fix the reported failures and run the checker again. After
@@ -33,7 +38,7 @@ Report:
 ```
 Task: <task>
 Files changed: <list>
-Tests added: <list>
+Tests added: <list, or none>
 Last check: PASS | FAIL
 <file:line: message lines, if FAIL>
 Rounds: <number of check rounds>

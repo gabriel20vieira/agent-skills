@@ -19,6 +19,7 @@ Output: <findings file>                        (analysis)
 Questions: <what the findings must answer>     (analysis)
 Done when: <verifiable criteria>
 Check: <exact commands>                        (code)
+Tests: write | none                            (code)
 Skills: <skills to load with the Skill tool first, or none>
 Read first: <doc paths, or none>
 Return: <shape of the final report>
@@ -50,6 +51,7 @@ Files you may touch: server/api/notes/export.get.ts, server/services/notes.ts
 Files you must not touch: all others
 Done when: route returns text/csv with a header row; 403 without notes.read
 Check: npm run check
+Tests: write
 Skills: web-crud-resource
 Read first: CLAUDE.md
 Return: files changed, tests added, last check result (PASS/FAIL + failures), rounds, decisions

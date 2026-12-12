@@ -4,7 +4,7 @@
 
 Updated: 2026-12-12
 
-Estado: aprovada pelo utilizador (2026-12-12). Fases 1 a 3 feitas (2026-12-12); plano em
+Estado: aprovada pelo utilizador (2026-12-12). Fases 1 a 4 feitas (2026-12-12): spec implementada; plano em
 `docs/superpowers/plans/2026-12-12-atelier-projetos-reais.md`.
 
 ## 1. Objetivo

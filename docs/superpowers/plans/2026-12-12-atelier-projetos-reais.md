@@ -104,8 +104,23 @@ Feito assim:
    perfil (`--raw` exporta os nomes do atelier).
 6. Testes em `scripts/states.test.mjs`; verificado no browser na planta de faturas.
 
-## Fase 4 — Crew
+## Fase 4 — Crew (feita, 2026-12-12)
 
 Checks e `install` do perfil no `crew.md` e no `worktrees.mjs start`; branch de partida
 `git.integrationBranch`; `worktrees.mjs start --env <ficheiro...>` copia para cada worktree e o
 `cleanup` apaga; testes no `worktrees.test.mjs`.
+
+Feito assim:
+
+1. `worktrees.mjs base`: de onde parte a execução (`git.integrationBranch`, senão
+   `git.baseBranch`, senão a branch atual) e `ask: true` quando a branch atual é outra.
+2. `start --from <branch>` parte dessa branch; `--env <ficheiro...>` copia ficheiros que o git
+   ignora para cada worktree (e a do run), e recusa os que o git não ignora (podiam ir num
+   commit); o `cleanup` leva-os com a worktree. Sem `--install` corre o `install` do perfil;
+   `--no-install` salta-o.
+3. `crew.md`: passo 1 com `base` e a pergunta; o perfil (`install`, `checks`, `rules`) conduz a
+   execução; testes só quando o projeto os tem (`Tests: write | none` no brief); nenhum agente
+   corre `dev` numa worktree; check final com `checks.full`.
+4. `developer.md`: testes só com `Tests: write`, nunca um framework novo, regras do projeto, sem
+   servidor de dev nem mexer no `.env`.
+5. Testes novos em `worktrees.test.mjs` (env, recusa, `--from`, `base`, `install` do perfil).

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Git worktrees for an atelier crew run: one branch and worktree per area, merged into a run branch.
 //
-//   node worktrees.mjs start <runId> <area...> [--install "<cmd>"]
+//   node worktrees.mjs base
+//   node worktrees.mjs start <runId> <area...> [--from <branch>] [--env <file...>] [--install "<cmd>" | --no-install]
 //   node worktrees.mjs merge <runId>
 //   node worktrees.mjs cleanup <runId> [--keep-branches]
 //   node worktrees.mjs finish <runId>
@@ -13,8 +14,14 @@
 // cleanup removes the worktrees and every area branch already in the run branch. finish, after
 // the user merged the run branch into the current branch, deletes it locally and on origin.
 // Never pushes code, never touches the user's checkout, never deletes unmerged work.
+//
+// base says where a run should start: git.integrationBranch of docs/settings.md, else
+// git.baseBranch, else the current branch. start --from starts there (default: HEAD). --env
+// copies files git ignores (the .env) into every worktree, so checks that need the database run
+// there; they are never committed and go with the worktree. Without --install, the profile's
+// install (docs/mocks/project.json) runs in each area worktree; --no-install skips it.
 import { execFileSync, execSync } from "node:child_process"
-import { existsSync, readdirSync, rmdirSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -65,7 +72,56 @@ function removeEmptyFolders(repo, runId) {
     }
 }
 
-export function startRun({ repo, runId, areas, install }) {
+/** A setting's value in docs/settings.md (the first `code` in its row), or "". */
+function setting(repo, key) {
+    const path = join(repo, "docs", "settings.md")
+    if (!existsSync(path)) return ""
+    const row = readFileSync(path, "utf8").split(/\r?\n/).find((line) => line.startsWith(`| \`${key}\` |`))
+    return row?.split("|")[2]?.match(/`([^`]+)`/)?.[1] ?? row?.split("|")[2]?.trim() ?? ""
+}
+
+const hasBranch = (repo, name) => name !== "" && git(repo, "for-each-ref", `refs/heads/${name}`) !== ""
+
+/** Where a run should start: the integration branch, else the base branch, else the current one. */
+export function runBase({ repo }) {
+    const current = git(repo, "branch", "--show-current")
+    const integration = setting(repo, "git.integrationBranch")
+    const base = setting(repo, "git.baseBranch")
+    const from = [integration, base].find((name) => hasBranch(repo, name)) ?? current
+    return { current, integration: integration || null, base: base || null, from, ask: from !== current }
+}
+
+/** The install command of the project's profile, if it has one. */
+export function profileInstall(repo) {
+    const path = join(repo, "docs", "mocks", "project.json")
+    if (!existsSync(path)) return undefined
+    try {
+        return JSON.parse(readFileSync(path, "utf8")).install || undefined
+    } catch {
+        return undefined
+    }
+}
+
+/** Env files must exist and be ignored by git, so a commit in a worktree can never take them. */
+function checkEnv(repo, files) {
+    for (const file of files) {
+        if (!existsSync(join(repo, file)) || !statSync(join(repo, file)).isFile()) throw new Error(`--env ${file}: not a file in ${repo}`)
+        try {
+            git(repo, "check-ignore", "-q", file)
+        } catch {
+            throw new Error(`--env ${file}: git does not ignore it, so it could be committed; add it to .gitignore first`)
+        }
+    }
+}
+
+function copyEnv(repo, files, path) {
+    for (const file of files) {
+        mkdirSync(dirname(join(path, file)), { recursive: true })
+        copyFileSync(join(repo, file), join(path, file))
+    }
+}
+
+export function startRun({ repo, runId, areas, install, from = "HEAD", env = [] }) {
     checkId(runId)
     if (!Array.isArray(areas) || areas.length === 0) throw new Error("At least one area is required")
     for (const area of areas) {
@@ -78,7 +134,13 @@ export function startRun({ repo, runId, areas, install }) {
     if (git(repo, "for-each-ref", `refs/heads/crew/${runId}/`) !== "") {
         throw new Error(`Run ${runId} already exists`)
     }
-    const base = git(repo, "rev-parse", "HEAD")
+    checkEnv(repo, env)
+    let base
+    try {
+        base = git(repo, "rev-parse", "--verify", "-q", `${from}^{commit}`)
+    } catch {
+        throw new Error(`--from ${from}: no such branch or commit`)
+    }
     const runBranch = `crew/${runId}/${RUN}`
     const runPath = join(crewRoot(repo), runId, RUN)
     const worktrees = []
@@ -87,11 +149,13 @@ export function startRun({ repo, runId, areas, install }) {
         git(repo, "branch", runBranch, base)
         git(repo, "worktree", "add", "-q", runPath, runBranch)
         runOpen = true
+        copyEnv(repo, env, runPath)
         for (const area of areas) {
             const branch = `crew/${runId}/${area}`
             const path = join(crewRoot(repo), runId, area)
             git(repo, "worktree", "add", "-q", "-b", branch, path, base)
             worktrees.push({ area, branch, path })
+            copyEnv(repo, env, path)
             if (install) execSync(install, { cwd: path, stdio: "pipe" })
         }
     } catch (error) {
@@ -105,7 +169,7 @@ export function startRun({ repo, runId, areas, install }) {
         removeEmptyFolders(repo, runId)
         throw withStderr(error)
     }
-    return { base, runBranch, runPath, worktrees }
+    return { base, from, runBranch, runPath, worktrees, env, install: install ?? null }
 }
 
 export function mergeRun({ repo, runId }) {
@@ -185,14 +249,30 @@ export function finishRun({ repo, runId }) {
 
 function main(argv) {
     const [command, runId, ...rest] = argv
-    const usage = "Usage: worktrees.mjs start <runId> <area...> [--install \"<cmd>\"] | merge <runId> | cleanup <runId> [--keep-branches] | finish <runId>"
+    const usage = "Usage: worktrees.mjs base | start <runId> <area...> [--from <branch>] [--env <file...>] [--install \"<cmd>\" | --no-install] | merge <runId> | cleanup <runId> [--keep-branches] | finish <runId>"
     const repo = resolve(git(process.cwd(), "rev-parse", "--show-toplevel"))
+    if (command === "base") return runBase({ repo })
     if (command === "start") {
-        const at = rest.indexOf("--install")
-        const install = at >= 0 ? rest[at + 1] : undefined
-        if (at >= 0 && (!install || install.startsWith("--"))) throw new Error(`--install needs a command\n${usage}`)
-        const areas = at >= 0 ? rest.filter((_, index) => index !== at && index !== at + 1) : rest
-        return startRun({ repo, runId, areas, install })
+        const areas = []
+        const env = []
+        let install
+        let from = "HEAD"
+        let noInstall = false
+        for (let index = 0; index < rest.length; index++) {
+            const word = rest[index]
+            if (word === "--install") {
+                install = rest[++index]
+                if (!install || install.startsWith("--")) throw new Error(`--install needs a command\n${usage}`)
+            } else if (word === "--from") {
+                from = rest[++index]
+                if (!from || from.startsWith("--")) throw new Error(`--from needs a branch\n${usage}`)
+            } else if (word === "--env") {
+                while (index + 1 < rest.length && !rest[index + 1].startsWith("--")) env.push(rest[++index])
+                if (!env.length) throw new Error(`--env needs at least one file\n${usage}`)
+            } else if (word === "--no-install") noInstall = true
+            else areas.push(word)
+        }
+        return startRun({ repo, runId, areas, install: noInstall ? undefined : install ?? profileInstall(repo), from, env })
     }
     if (command === "merge") return mergeRun({ repo, runId })
     if (command === "cleanup") return cleanupRun({ repo, runId, keepBranches: rest.includes("--keep-branches") })

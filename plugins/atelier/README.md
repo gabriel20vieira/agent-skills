@@ -71,7 +71,7 @@ once, never switch it:
 | Role | Agent | Default model | Function |
 |---|---|---|---|
 | coordinator | this chat | the one you chose | understand, decompose, decide what runs in parallel, brief, review, commit accepted work, merge, verdict |
-| developer | `atelier:developer` | Sonnet | one concrete task: code with tests, or one slice of a corpus read and reported with citations |
+| developer | `atelier:developer` | Sonnet | one concrete task: code (with tests when the project has them), or one slice of a corpus read and reported with citations |
 | checker | `atelier:checker` | Haiku | runs checks, locates code, confirms claims against sources |
 | scribe | `atelier:scribe` | Opus | writes every decision and the run log to `docs/*.md`; creates `CLAUDE.md` if missing |
 
@@ -134,7 +134,8 @@ node <plugin>/skills/atelier/scripts/atelier.mjs plan impact checkout --id table
 node <plugin>/skills/atelier/scripts/atelier.mjs plan resolve checkout        # apply the removals to the model
 node <plugin>/skills/atelier/scripts/atelier.mjs plan briefs checkout         # one brief per build area
 node <plugin>/skills/atelier/scripts/atelier.mjs plan verify checkout         # the code against the blueprint
-node <plugin>/skills/atelier/scripts/worktrees.mjs start <runId> <area...>    # the crew's worktrees (merge, cleanup, finish)
+node <plugin>/skills/atelier/scripts/worktrees.mjs base                       # where a run starts (integration branch, base branch or current)
+node <plugin>/skills/atelier/scripts/worktrees.mjs start <runId> <area...> --from <branch> --env .env   # the crew's worktrees, with the profile's install (merge, cleanup, finish)
 ```
 
 Shell components: `MockBar`, `MockFrame`, `MockVariant`, `MockOption`, `MockToast`, `MockModal`, `MockJson`,
