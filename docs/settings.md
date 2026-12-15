@@ -12,6 +12,7 @@ How agents work in this repo. Same format as `templates/nuxt-base/docs/settings.
 | Setting | Value | Options | What it decides |
 | --- | --- | --- | --- |
 | `git.baseBranch` | `main` | branch name | Branch that work starts from and PRs target. |
+| `git.integrationBranch` | `main` | branch name (for example `development`), or the same as `git.baseBranch` | Where forks and crew runs are merged and the full suite runs before the PR. Here the same as the base branch: each piece of work goes to `main` through its own PR. |
 | `git.deleteMergedBranches` | `yes` | `yes`, `no`, `ask` | After a branch is merged (PR or local): delete it locally and on `origin`, and remove its worktree. Never applies to unmerged commits or a worktree with uncommitted files. |
 | `git.mergeMethod` | `merge` | `merge`, `squash`, `rebase`, `ask` | How PRs are merged. |
 | `git.pushAndPr` | `agent` | `agent`, `user`, `ask` | Who pushes branches and opens PRs. With `user`, agents stop at a local commit. |
