@@ -84,9 +84,25 @@ levels (developer, then its checker).
 
 ## Install
 
+Paste this in a Claude Code session:
+
+```text
+Install the atelier plugin: `claude plugin marketplace add gabriel20vieira/agent-skills`
+(skip if gv-agent-skills is already there), then
+`claude plugin install atelier@gv-agent-skills`. If mock-kit or dev-crew from gv-agent-skills
+are installed, uninstall them first. Show me `claude plugin list` at the end.
+```
+
+Or by hand:
+
 ```bash
+claude plugin marketplace add gabriel20vieira/agent-skills
 claude plugin install atelier@gv-agent-skills
 ```
+
+Then `/reload-plugins` (or a new session). In a project, start with "use the atelier on this
+project": `init` writes the kit and the project profile (`docs/mocks/project.json`); review
+what it detected before the first blueprint.
 
 Coming from `mock-kit` or `dev-crew`: uninstall them (`claude plugin uninstall mock-kit@gv-agent-skills`,
 `claude plugin uninstall dev-crew@gv-agent-skills`) and install `atelier`. Existing `docs/mocks/`
