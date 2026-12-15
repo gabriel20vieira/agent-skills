@@ -1,27 +1,58 @@
 # agent-skills
 
-A Claude Code plugin marketplace with five plugins, installed separately:
+A Claude Code plugin marketplace with four plugins, installed separately:
 
 | Plugin | What it is |
 |---|---|
 | `web-foundation` | Build websites quickly on one consistent Nuxt 4 base (this page) |
-| `dev-crew` | A crew of subagents for big coding tasks and large analyses of code or docs, each role on the model suited to it (plan and review on Fable or Opus, develop on Sonnet, verify on Haiku); see `plugins/dev-crew/README.md` |
-| `docs-keeper` | Keeps `docs/` as one folder per category and one file per topic, updated as the code changes and always listed in `CLAUDE.md`; see `plugins/docs-keeper/README.md` |
-| `mock-kit` | Interactive mocks before big features: Vue 3 + Tailwind by CDN with no build, always white and styled like the project, a growing component library, browser checks and screenshots; see `plugins/mock-kit/README.md` |
+| `atelier` | See a change before building it: interactive mocks with no build (Vue 3 + Tailwind by CDN), themes tried live, a blueprint of data, flows, API, permissions and code symbols decided piece by piece, and a crew of subagents that builds from it; works on any Nuxt + Drizzle project through a project profile. See `plugins/atelier/README.md` |
+| `docs-keeper` | Keeps `docs/` as one folder per category and one file per topic (business rules in `domain/`, a log in `changes/`), updated as the code changes and always listed in `CLAUDE.md`; see `plugins/docs-keeper/README.md` |
 | `concluir` | Closes the cycle of parallel sessions (forks): checks with the user what is done, reviews, merges into the integration branch, runs the full suite until green, atomic commits, push, PR, cleanup; see `plugins/concluir/README.md` |
 
-```bash
-claude plugin marketplace add <path-or-git-url-of-this-repo>
-claude plugin install web-foundation@gv-agent-skills
-claude plugin install dev-crew@gv-agent-skills
-claude plugin install docs-keeper@gv-agent-skills
-claude plugin install mock-kit@gv-agent-skills
-claude plugin install concluir@gv-agent-skills
+## Install
+
+Ask Claude Code to do it. Paste this in a session (any folder):
+
+```text
+Install the plugins from the GitHub marketplace gabriel20vieira/agent-skills:
+add the marketplace with `claude plugin marketplace add gabriel20vieira/agent-skills`, then
+install atelier, docs-keeper and concluir (and web-foundation only if I build sites on its
+Nuxt template) with `claude plugin install <name>@gv-agent-skills`. If mock-kit or dev-crew
+from this marketplace are installed, uninstall them first: atelier replaces both. Finish with
+`claude plugin list` and tell me what is installed and its version. I will run
+/reload-plugins after.
 ```
+
+Or by hand:
+
+```bash
+claude plugin marketplace add gabriel20vieira/agent-skills
+claude plugin install atelier@gv-agent-skills
+claude plugin install docs-keeper@gv-agent-skills
+claude plugin install concluir@gv-agent-skills
+claude plugin install web-foundation@gv-agent-skills
+```
+
+To update later: `claude plugin marketplace update gv-agent-skills`, then
+`claude plugin update <name>@gv-agent-skills`, and `/reload-plugins` (or a new session).
 
 The marketplace is `gv-agent-skills`, not `agent-skills`: that name is reserved for
 Anthropic's own marketplaces. To try the plugins without installing, start
-`claude --plugin-dir <repo> --plugin-dir <repo>/plugins/dev-crew --plugin-dir <repo>/plugins/docs-keeper --plugin-dir <repo>/plugins/mock-kit --plugin-dir <repo>/plugins/concluir`.
+`claude --plugin-dir <repo> --plugin-dir <repo>/plugins/atelier --plugin-dir <repo>/plugins/docs-keeper --plugin-dir <repo>/plugins/concluir`.
+
+### First use in a project
+
+Once installed, ask in plain words; the skill loads by itself. For example:
+
+```text
+Use the atelier on this project: run init, show me the project profile it detected
+(docs/mocks/project.json) and fix what is wrong with me before anything else.
+```
+
+```text
+I want to add invoices per company. Show me the screens as mocks and the blueprint
+(tables, endpoints, permissions, migrations) before writing any code.
+```
 
 ## web-foundation
 
@@ -31,7 +62,7 @@ Anthropic's own marketplaces. To try the plugins without installing, start
   and no-Docker deploy, unit and API tests.
 - `skills/` — skills that scaffold a project from the template and extend it.
 - `modules/` — optional features (assistant, PWA, tenancy, public site) applied by skills.
-- `docs/superpowers/` — design specs and implementation plans (both plugins).
+- `docs/superpowers/` — design specs and implementation plans (all plugins).
 
 After installing, ask Claude for what you want ("start a new site called parish-site", "add a
 products resource", "deploy this with Caddy"); the matching skill loads by itself.
@@ -62,7 +93,7 @@ npm run check          # lint + typecheck + unit tests
 npm run test:api       # builds and runs API/realtime tests against <db>_test
 ```
 
-Skill scripts have their own tests (both plugins):
+Skill scripts have their own tests (all plugins):
 
 ```bash
 node --test skills/*/scripts/*.test.mjs plugins/*/skills/*/scripts/*.test.mjs
