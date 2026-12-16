@@ -1,6 +1,6 @@
 # agent-skills
 
-A Claude Code plugin marketplace with five plugins, installed separately:
+A Claude Code plugin marketplace with six plugins, installed separately:
 
 | Plugin | What it is |
 |---|---|
@@ -9,6 +9,7 @@ A Claude Code plugin marketplace with five plugins, installed separately:
 | `docs-keeper` | Keeps `docs/` as one folder per category and one file per topic (business rules in `domain/`, a log in `changes/`), updated as the code changes and always listed in `CLAUDE.md`; see `plugins/docs-keeper/README.md` |
 | `concluir` | Closes the cycle of parallel sessions (forks): checks with the user what is done, reviews, merges into the integration branch, runs the full suite until green, atomic commits, push, PR, cleanup; see `plugins/concluir/README.md` |
 | `lapidar` | Refines an idea for a change in rounds until nothing is open: what exists vs what is wanted, contradictions (docs vs code, earlier requests, past decisions), alternatives and forgotten pieces, explained questions with a visual; every decision kept in a register the agent recalls, docs fixed on close; see `plugins/lapidar/README.md` |
+| `fatiar` | Cuts a task into vertical, incremental phases (database, logic, API and UI together, the app working after each; expand/contract migrations, one PR per phase), tracks them, and only after asking puts them on a Trello board; see `plugins/fatiar/README.md` |
 
 ## Install
 
@@ -17,7 +18,7 @@ Ask Claude Code to do it. Paste this in a session (any folder):
 ```text
 Install the plugins from the GitHub marketplace gabriel20vieira/agent-skills:
 add the marketplace with `claude plugin marketplace add gabriel20vieira/agent-skills`, then
-install atelier, docs-keeper, concluir and lapidar (and web-foundation only if I build sites on its
+install atelier, docs-keeper, concluir, lapidar and fatiar (and web-foundation only if I build sites on its
 Nuxt template) with `claude plugin install <name>@gv-agent-skills`. If mock-kit or dev-crew
 from this marketplace are installed, uninstall them first: atelier replaces both. Finish with
 `claude plugin list` and tell me what is installed and its version. I will run
@@ -32,6 +33,7 @@ claude plugin install atelier@gv-agent-skills
 claude plugin install docs-keeper@gv-agent-skills
 claude plugin install concluir@gv-agent-skills
 claude plugin install lapidar@gv-agent-skills
+claude plugin install fatiar@gv-agent-skills
 claude plugin install web-foundation@gv-agent-skills
 ```
 
@@ -40,7 +42,7 @@ To update later: `claude plugin marketplace update gv-agent-skills`, then
 
 The marketplace is `gv-agent-skills`, not `agent-skills`: that name is reserved for
 Anthropic's own marketplaces. To try the plugins without installing, start
-`claude --plugin-dir <repo> --plugin-dir <repo>/plugins/atelier --plugin-dir <repo>/plugins/docs-keeper --plugin-dir <repo>/plugins/concluir --plugin-dir <repo>/plugins/lapidar`.
+`claude --plugin-dir <repo> --plugin-dir <repo>/plugins/atelier --plugin-dir <repo>/plugins/docs-keeper --plugin-dir <repo>/plugins/concluir --plugin-dir <repo>/plugins/lapidar --plugin-dir <repo>/plugins/fatiar`.
 
 ### First use in a project
 
