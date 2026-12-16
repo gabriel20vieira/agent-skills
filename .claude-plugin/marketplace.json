@@ -4,7 +4,7 @@
         "name": "Gabriel Vieira"
     },
     "metadata": {
-        "description": "Claude Code plugins: a Nuxt 4 website foundation, a docs keeper, the atelier (mocks, themes, blueprints and a crew of subagents), a fork closer, lapidar (refine an idea in rounds, with a decision register) and fatiar (vertical, incremental phases, optionally on Trello)."
+        "description": "Claude Code plugins: a Nuxt 4 website foundation, a docs keeper, the atelier (mocks, themes, blueprints and a crew of subagents), a fork closer, refine (refine an idea in rounds, with a decision register) and slice (vertical, incremental phases, optionally on Trello)."
     },
     "plugins": [
         {
@@ -23,18 +23,18 @@
             "description": "See a change whole before building it: interactive mocks (Vue 3 + Tailwind by CDN, no build), live themes, and a blueprint of the data, flows, API and code symbols where every piece is kept, changed or removed with its impact shown; then a crew of subagents (each role on its own model, git worktrees per area) builds it and checks the code against the blueprint."
         },
         {
-            "name": "concluir",
-            "source": "./plugins/concluir",
+            "name": "converge",
+            "source": "./plugins/converge",
             "description": "Closes the cycle of parallel sessions (forks): checks with the user what is done, reviews, merges, runs the full suite until green, atomic commits, push, PR, and cleans up forks, worktrees and branches."
         },
         {
-            "name": "lapidar",
-            "source": "./plugins/lapidar",
+            "name": "refine",
+            "source": "./plugins/refine",
             "description": "Refine an idea for a change in rounds until nothing is open: what exists vs what is wanted, contradictions (docs vs code, earlier requests, past decisions), alternatives and forgotten pieces, explained questions with a visual; decisions kept in a register the agent recalls; on close the docs are fixed and the spec written."
         },
         {
-            "name": "fatiar",
-            "source": "./plugins/fatiar",
+            "name": "slice",
+            "source": "./plugins/slice",
             "description": "Cut a task into vertical, incremental phases (database, logic, API and UI together, the app working after each; expand/contract migrations, one PR per phase), track them, and only after asking put them on a Trello board: Info, Ideias, Deadlines, Fases or Plataformas, Todo, Doing, Review, Done."
         }
     ]

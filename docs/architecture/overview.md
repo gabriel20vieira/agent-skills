@@ -1,6 +1,6 @@
 # Visão geral do repo
 
-> Como o repo está organizado: um marketplace com seis plugins (web-foundation, atelier, docs-keeper, concluir, lapidar, fatiar), o que cada um traz e onde vive.
+> Como o repo está organizado: um marketplace com seis plugins (web-foundation, atelier, docs-keeper, converge, refine, slice), o que cada um traz e onde vive.
 
 Updated: 2026-12-16
 Sources: .claude-plugin/, skills/, templates/, modules/, plugins/
@@ -15,9 +15,9 @@ O nome não pode ser `agent-skills`, que está reservado para os marketplaces da
 | `web-foundation` | raiz do repo | o template Nuxt 4 em `templates/nuxt-base/`, os módulos opcionais em `modules/` e as skills `web-*` em `skills/` |
 | `atelier` | `plugins/atelier/` | uma skill `atelier` por fases (brief, ecrãs, tema, planta, aprovação, construção, conferência); o kit para o browser (Vue 3, Tailwind, Lucide e Mermaid por CDN), o shell de componentes, a página da planta, os dados de temas; `atelier.mjs` (mocks, temas, `plan` e `project`), o perfil do projeto e o adaptador `nuxt-drizzle` (com o web-foundation como perfil); três agentes (`developer`, `checker`, `scribe`), com o chat como coordenador, e `worktrees.mjs` |
 | `docs-keeper` | `plugins/docs-keeper/` | a skill `docs-keeper`, as categorias e o formato dos docs, e `docs-index.mjs` |
-| `concluir` | `plugins/concluir/` | a skill `concluir`: a sessão coordenadora recolhe os forks, confirma com o utilizador o que está feito, revê, junta na branch de integração, corre a suite completa, faz push, abre o PR e limpa forks, worktrees e branches |
-| `lapidar` | `plugins/lapidar/` | a skill `lapidar`: lapida uma ideia em rondas (o que há e o que se quer, contradições, alternativas e esquecidos, perguntas explicadas com um visual) até nada ficar aberto; `lapidar.mjs` guarda cada lapidação em `docs/lapidar/` e as decisões em `docs/decisions/register.json`, e no fecho os docs são corrigidos |
-| `fatiar` | `plugins/fatiar/` | a skill `fatiar`: corta uma tarefa em fases verticais e incrementais (BD, lógica, API e UI juntas, a app a funcionar no fim de cada uma, migrações em expandir/contrair); `fatiar.mjs` guarda o plano e o estado em `docs/fases/` e prepara o quadro do Trello, que só é escrito depois de perguntar |
+| `converge` | `plugins/converge/` | a skill `converge`: a sessão coordenadora recolhe os forks, confirma com o utilizador o que está feito, revê, junta na branch de integração, corre a suite completa, faz push, abre o PR e limpa forks, worktrees e branches |
+| `refine` | `plugins/refine/` | a skill `refine`: lapida uma ideia em rondas (o que há e o que se quer, contradições, alternativas e esquecidos, perguntas explicadas com um visual) até nada ficar aberto; `refine.mjs` guarda cada refine session em `docs/refine/` e as decisões em `docs/decisions/register.json`, e no fecho os docs são corrigidos |
+| `slice` | `plugins/slice/` | a skill `slice`: corta uma tarefa em fases verticais e incrementais (BD, lógica, API e UI juntas, a app a funcionar no fim de cada uma, migrações em expandir/contrair); `slice.mjs` guarda o plano e o estado em `docs/slices/` e prepara o quadro do Trello, que só é escrito depois de perguntar |
 
 ## Onde vive cada coisa
 

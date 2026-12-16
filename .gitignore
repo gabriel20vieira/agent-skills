@@ -6,4 +6,4 @@ node_modules/
 backups/
 .playwright-mcp/
 *.log
-lapidar.zip
+refine.zip
