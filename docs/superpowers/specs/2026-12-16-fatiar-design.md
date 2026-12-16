@@ -4,7 +4,8 @@
 
 Updated: 2026-12-16
 
-Estado: aprovada pelo utilizador (2026-12-16), com as opções recomendadas.
+Estado: aprovada pelo utilizador (2026-12-16), com as opções recomendadas. Fases 1 a 3 feitas
+(2026-12-16); plano em `docs/superpowers/plans/2026-12-16-fatiar.md`.
 
 ## 1. Objetivo
 
@@ -190,9 +191,10 @@ No projeto: `docs/fases/<data>-<slug>.json` (o plano), `docs/fases/<data>-<slug>
 | `move <slug> <F2> <todo\|doing\|review\|done> [--task <camada>:<n>]` | avança uma fase ou tarefa; recusa `done` com tarefas por fazer |
 | `next <slug>` | as fases prontas a começar |
 | `md <slug>` | gera o `.md` |
-| `trello-plan <slug>` | o que a sincronização vai criar ou mudar (para mostrar antes de perguntar) |
+| `mode [phases\|platforms]` | a escolha da lista 4 para o projeto |
+| `trello-plan <slug> [--board] [--json]` | o que a sincronização vai criar ou mudar (para mostrar antes de perguntar), ou as operações |
 | `trello-apply <slug> --ids <ficheiro>` | grava os ids devolvidos pelo conector em `trello.json` |
-| `trello-read <slug> --file <estado.json>` | aplica o estado lido do Trello e mostra as diferenças |
+| `trello-read <slug> --file <estado.json> [--take trello\|local]` | mostra as diferenças com o estado lido do Trello e, com `--take`, decide qual fica |
 | `list` | planos abertos e fechados |
 
 O script não fala com o Trello: prepara o que mostrar e o que enviar, e o agente usa o conector.

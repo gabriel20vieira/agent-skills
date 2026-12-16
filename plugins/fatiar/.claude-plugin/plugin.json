@@ -1,0 +1,8 @@
+{
+    "name": "fatiar",
+    "version": "0.1.0",
+    "description": "Cuts a task into vertical, incremental phases where each one changes database, logic, API and UI together and leaves the app working (expand/contract migrations, nothing half-done exposed, value and risk first, one PR per phase), tracks each phase's state, draws the phase x layer matrix, and only after asking puts the plan on a Trello board (Info, Ideias, Deadlines, Fases or Plataformas, Todo, Doing, Review, Done) and reads it back.",
+    "author": { "name": "Gabriel Vieira", "email": "gabriel20vieira@hotmail.com" },
+    "license": "MIT",
+    "keywords": ["phases", "incremental", "vertical-slices", "migrations", "trello", "planning"]
+}
