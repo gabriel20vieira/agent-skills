@@ -4,7 +4,7 @@
         "name": "Gabriel Vieira"
     },
     "metadata": {
-        "description": "Claude Code plugins: a Nuxt 4 website foundation, a docs keeper, the atelier (mocks, themes, blueprints and a crew of subagents) and a fork closer."
+        "description": "Claude Code plugins: a Nuxt 4 website foundation, a docs keeper, the atelier (mocks, themes, blueprints and a crew of subagents), a fork closer and lapidar (refine an idea in rounds, with a decision register)."
     },
     "plugins": [
         {
@@ -26,6 +26,11 @@
             "name": "concluir",
             "source": "./plugins/concluir",
             "description": "Closes the cycle of parallel sessions (forks): checks with the user what is done, reviews, merges, runs the full suite until green, atomic commits, push, PR, and cleans up forks, worktrees and branches."
+        },
+        {
+            "name": "lapidar",
+            "source": "./plugins/lapidar",
+            "description": "Refine an idea for a change in rounds until nothing is open: what exists vs what is wanted, contradictions (docs vs code, earlier requests, past decisions), alternatives and forgotten pieces, explained questions with a visual; decisions kept in a register the agent recalls; on close the docs are fixed and the spec written."
         }
     ]
 }
