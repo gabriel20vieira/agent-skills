@@ -1,0 +1,8 @@
+{
+    "name": "lapidar",
+    "version": "0.1.0",
+    "description": "Refines an idea for a change in rounds until nothing is open: what the app has vs what is wanted, contradictions (docs vs code, earlier requests, past decisions), alternatives and forgotten pieces, explained questions with a visual. Text by default. Every decision goes into a register the agent recalls later; on close the docs are fixed and the spec written.",
+    "author": { "name": "Gabriel Vieira", "email": "gabriel20vieira@hotmail.com" },
+    "license": "MIT",
+    "keywords": ["brainstorm", "refine", "decisions", "requirements", "docs"]
+}

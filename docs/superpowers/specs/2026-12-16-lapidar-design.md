@@ -4,7 +4,8 @@
 
 Updated: 2026-12-16
 
-Estado: proposta, por aprovar.
+Estado: aprovada pelo utilizador (2026-12-16), com as propostas da secção 12. Plano em
+`docs/superpowers/plans/2026-12-16-lapidar.md`.
 
 ## 1. Objetivo
 
@@ -184,7 +185,7 @@ Testes Node, como nos outros plugins:
 
 - `new`, `round`, `answer`, `close` sobre um projeto temporário;
 - o registo: substituir uma decisão marca a antiga, nunca apaga, e o `recall` encontra as duas;
-- o `check` deteta ids repetidos, respostas a opções inexistentes, duas decisões ativas contraditórias sobre o mesmo tema e `supersedes` para decisões que não existem;
+- o `check` deteta ids repetidos, respostas a opções inexistentes, contradições que apontam para perguntas que não existem, uma decisão substituída que continua ativa e `supersedes` para decisões que não existem;
 - o `close` recusa com perguntas abertas;
 - `register.md` gerado com as ativas e as substituídas;
 - o servidor aceita só POST da mesma origem e em JSON;
@@ -196,8 +197,8 @@ Testes Node, como nos outros plugins:
 2. Página no browser (`serve`), com as respostas a voltar para o JSON.
 3. Integração com o atelier quando instalado (`plan current`, regras do perfil, passagem para mocks e planta).
 
-## 12. Perguntas por decidir
+## 12. Decisões do utilizador (secção 12, 2026-12-16)
 
-1. **Onde fica a lapidação:** `docs/lapidar/` (proposta, fica no repo e com histórico no git) ou fora do repo.
-2. **Registo de decisões:** um só registo por projeto em `docs/decisions/register.json` (proposta), ou um por lapidação.
-3. **Ordem das fases:** a proposta acima, com o browser só na fase 2 porque o texto é o modo por omissão.
+1. **Onde fica a lapidação:** `docs/lapidar/`, no repo e com histórico no git.
+2. **Registo de decisões:** um só por projeto, em `docs/decisions/register.json`.
+3. **Ordem das fases:** a da secção 11, com o browser na fase 2.
