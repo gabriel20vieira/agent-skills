@@ -4,8 +4,8 @@
 
 Updated: 2026-12-16
 
-Estado: aprovada pelo utilizador (2026-12-16), com as propostas da secção 12. Plano em
-`docs/superpowers/plans/2026-12-16-lapidar.md`.
+Estado: aprovada pelo utilizador (2026-12-16), com as propostas da secção 12. Fases 1 a 3 feitas
+(2026-12-16). Plano em `docs/superpowers/plans/2026-12-16-lapidar.md`.
 
 ## 1. Objetivo
 
@@ -26,6 +26,8 @@ No caminho a ideia evolui, os docs podem estar errados (e induzem o agente em er
 3. **Interface:** texto por omissão; browser só quando o utilizador pede. As duas formas leem e escrevem o mesmo estado.
 4. **Docs errados:** no fim, com tudo esclarecido, o agente corrige os docs sem pedir permissão, para que fique tudo registado como está decidido.
 5. **Memória:** as decisões tomadas ao longo do tempo ficam guardadas, para o agente poder dizer «antes disseste isto, agora queres aquilo» e perguntar qual fica.
+6. **Visuais:** um esquema ou sugestão desenhado inline no chat (SVG, widget) e escolhas clicáveis, sempre que ajudem; o texto fica para quando a sessão não desenha.
+7. **Onde corre:** no Claude Code e também no chat normal (claude.ai, app Claude), com a skill carregada em zip (secção 5.3).
 
 ## 3. Como se usa
 
@@ -96,6 +98,24 @@ Quando o utilizador pede («mostra no browser», «abre a lapidação»), `lapid
 
 A página é HTML sem build: Vue 3 e Tailwind por CDN, com as versões fixadas, e não depende do atelier. O que se responde no browser aparece ao agente na mensagem seguinte (`lapidar.mjs status` mostra as respostas novas). O chat continua a ter o resumo em texto.
 
+### 5.3 No chat (claude.ai, app Claude)
+
+A mesma skill, carregada como zip nas definições de skills da app. Não há pasta do projeto nem
+servidor local, por isso:
+
+- **O que há** vem do que o utilizador cola ou carrega (ficheiros, docs, capturas) ou de um
+  repositório ligado; as peças que não deu para confirmar ficam ditas na ronda, com o pedido do
+  ficheiro.
+- **Estado:** o agente trabalha numa pasta sua (`docs/lapidar/`, `docs/decisions/`) e corre o
+  script quando há Node; sem Node, mantém o mesmo JSON à mão.
+- **Memória entre conversas:** no fim de cada ronda o utilizador recebe o JSON da lapidação e o
+  `register.json` como ficheiros. Na conversa seguinte volta a carregá-los, ou guarda o
+  `register.json` no conhecimento de um Project para todas as conversas o terem.
+- **A página** é a mesma, num só ficheiro HTML com os dados lá dentro (`lapidar.mjs page`),
+  mostrada como artifact; as respostas dadas nela juntam-se num texto para colar no chat.
+- **No fecho**, os docs corrigidos e a spec são ficheiros para descarregar, com a indicação de
+  que ficheiro substituem.
+
 ## 6. Memória de decisões
 
 ### 6.1 O registo
@@ -152,9 +172,10 @@ plugins/lapidar/
     references/decisions.md      o registo, como lembrar e substituir
     references/close.md          o fecho, docs e spec
     scripts/lapidar.mjs          comandos abaixo, sem dependências
+    scripts/page.mjs             a página num só ficheiro HTML, com os dados embutidos
     scripts/serve.mjs            servidor local da página
     scripts/*.test.mjs
-    assets/page.html, page.js    a página do browser
+  pack-skill.mjs                 o zip da skill para o chat (claude.ai)
 ```
 
 `lapidar.mjs`:
@@ -169,7 +190,10 @@ plugins/lapidar/
 | `register` | gera `docs/decisions/register.md` a partir do JSON |
 | `check [<slug>]` | valida o JSON: ids, opções, decisões que se contradizem, `supersedes` partidos |
 | `close <slug>` | recusa se houver algo aberto; senão marca fechada e grava as decisões |
-| `serve [<slug>]` | abre a página no browser |
+| `serve <slug>` | abre a página no browser, com as respostas a voltar ao JSON |
+| `page <slug> [--out]` | escreve a página num só ficheiro HTML (para o chat) |
+| `hints` | o que não esquecer neste projeto, a partir do perfil do atelier |
+| `brief <slug> [--out]` | o brief para as mocks e a planta do atelier |
 | `list` | lapidações abertas e fechadas |
 
 ## 9. Relação com o resto

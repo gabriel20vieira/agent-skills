@@ -20,6 +20,10 @@ permission**: the loop already settled it with the user.
 4. **Changes log.** An entry in `docs/changes/` when the project has that folder (docs-keeper's
    `docs-index.mjs change`).
 5. **Next step**, in the closing message: build it, or, when the atelier is installed and the
-   change has screens or data, its mocks and blueprint starting from this spec.
+   change has screens or data, its mocks and blueprint: `lapidar.mjs brief <slug> --out
+   docs/mocks/<slug>.brief.md` gives the atelier's brief phase its starting point.
+
+In the chat (no repository), steps 1 to 4 produce files to download: the register, the fixed
+docs, the spec. Say which file replaces which.
 
 Never commit or push here unless `git.pushAndPr` in `docs/settings.md` says the agent does.

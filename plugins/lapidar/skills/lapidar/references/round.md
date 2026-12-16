@@ -7,6 +7,9 @@ script will give (the first question of round 2 is `P2.1`).
 ```json
 {
     "summary": "What changed since the last round, in one line",
+    "diagrams": [
+        { "title": "Sale states (after)", "mermaid": "stateDiagram-v2\n  [*] --> emitida\n  emitida --> anulada: operador (same day)" }
+    ],
     "pieces": [
         { "name": "POST /api/empresas/:empresaId/vendas/:id/anular", "state": "change", "now": "only admin", "want": "operador on the same day", "source": "server/api/empresas/[empresaId]/vendas/[id]/anular.post.ts:14" },
         { "name": "vendas.anulada_por", "state": "new", "want": "who cancelled it" }
@@ -42,7 +45,10 @@ script will give (the first question of round 2 is `P2.1`).
 - **contradictions**: `kind` is `docs-code`, `request-request` (against an earlier round),
   `request-register` (against a decision of the register: add `"decision": "D-..."`) or
   `decision-decision`. `likely` (`a` or `b`) and `why` say which side looks right.
-- **questions**: `topic` goes to the decision and to `recall`. One option is `recommended`, with
+- **diagrams**: optional, Mermaid sources the browser page draws (flows, states, before/after);
+  in the chat draw them inline or as text.
+- **questions**: `topic` goes to the decision and to `recall`. `mermaid` (optional) is the
+  question's diagram for the browser page, next to the text `visual`. One option is `recommended`, with
   its `why`. `statement` is the decision as it will read in the register (else the label).
   `supersedes` on an option names the decisions it replaces when chosen. `visual` is the text
   version of the picture; draw it inline when the session can.

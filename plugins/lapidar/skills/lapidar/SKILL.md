@@ -9,13 +9,31 @@ Refine an idea for a change in rounds until no question, contradiction or collis
 Speak to the user in their language. Text in the chat is the default; the browser only when the
 user asks for it.
 
+The script is `scripts/lapidar.mjs` in this skill's folder (Node, no dependencies):
+
 ```
-LAPIDAR="${CLAUDE_PLUGIN_ROOT}/skills/lapidar/scripts/lapidar.mjs"
+LAPIDAR="${CLAUDE_PLUGIN_ROOT}/skills/lapidar/scripts/lapidar.mjs"   # Claude Code plugin
 ```
 
-Every command runs in the project folder. State lives in the project:
-`docs/lapidar/<date>-<slug>.json` (one per lapidação, kept in git) and
-`docs/decisions/register.json` with the generated `register.md` (one register per project).
+## Where it runs
+
+- **Claude Code (a project folder):** every command runs in the project folder. State lives in
+  the project: `docs/lapidar/<date>-<slug>.json` (one per lapidação, kept in git) and
+  `docs/decisions/register.json` with the generated `register.md` (one register per project).
+  What exists is read from the code and `docs/`.
+- **Chat (claude.ai, the Claude app; the skill uploaded as a zip):** there is no project folder.
+  - What exists comes from what the user pastes or uploads (files, docs, screenshots) or a
+    connected repository; say which pieces you could not check, and ask for them in the round.
+  - State: work in a folder of your own (`docs/lapidar/`, `docs/decisions/` inside it) and run
+    the script there when Node is available; otherwise keep the same JSON by hand, in the formats
+    of `references/round.md` and `references/decisions.md`.
+  - Memory across chats: at the end of every round, hand the user the lapidação JSON and
+    `register.json` as files to download. When they start again, ask for them (or read them from
+    the Project's knowledge, where the user can keep `register.json` so every chat has it).
+  - The browser page becomes an artifact: `node "$LAPIDAR" page <slug> --out <file>.html` and
+    show that file (answers made there are collected into a text the user pastes back in the
+    chat). Without Node, draw the round as an inline visual or widget yourself.
+  - On close, the fixed docs and the spec are files to download, not edits to a repository.
 
 ## Start
 
@@ -26,9 +44,12 @@ Every command runs in the project folder. State lives in the project:
    active decision the idea goes against becomes a contradiction of kind `request-register`
    (`references/decisions.md`).
 4. **Read what exists**: `CLAUDE.md`, the docs under `docs/` that cover the subject, and the code
-   it touches. When the atelier is installed and the project has `docs/mocks/project.json`,
-   `atelier.mjs plan current` gives tables, endpoints and permissions. Never say what exists from
-   memory: every piece has its source (`file:line`).
+   it touches. Never say what exists from memory: every piece has its source (`file:line`).
+5. **The project's own checklist.** `node "$LAPIDAR" hints`: when the project has the atelier's
+   profile (`docs/mocks/project.json`), it says what must not be forgotten here (permissions and
+   roles, tenant scope, encrypted fields, migrations, whether there are tests, project
+   components, written rules). With the atelier installed, `atelier.mjs plan current` also gives
+   the tables, endpoints and permissions as they are.
 
 ## Each round
 
@@ -58,8 +79,13 @@ The four blocks, in this order, each left out when empty:
   question tool (up to 4 questions per call, the recommended option first and marked), with the
   why in the question text. Longer questions, or with more options, go as numbered text; the
   user answers "P2.1 b, P2.3 a, o resto como recomendas" or in their own words.
-- **Browser only when asked** ("mostra no browser"). Phase 2 of the plugin; until then say it is
-  not available yet and keep to the chat.
+- **Browser only when asked** ("mostra no browser", "abre a lapidação"):
+  `node "$LAPIDAR" serve <slug> [--port 8790]` in the background (Claude Code: through the
+  project's `.claude/launch.json` or the browser pane) and give the URL. The page has a tab per
+  round and one for decisions, the diagrams drawn (a round's `diagrams` and a question's
+  `mermaid`), and answers clickable; they are written to the JSON and the register like
+  `answer`. Before the next round, `node "$LAPIDAR" status <slug>` lists the answers given in
+  the browser since the last look. Keep a short text summary of each round in the chat too.
 
 ### Answers
 
@@ -80,6 +106,10 @@ questions) and ask once whether it is right. Then `node "$LAPIDAR" close <slug>`
 asking again, `references/close.md`: decisions recorded, wrong docs fixed, spec and changes
 entry written, the next step said. Never commit or push unless `docs/settings.md`
 (`git.pushAndPr`) says so.
+
+When the change has screens or data and the atelier is installed, the next step is its mocks and
+blueprint: `node "$LAPIDAR" brief <slug> --out docs/mocks/<slug>.brief.md` writes the brief it
+starts from (the decisions, the pieces by state, what not to forget).
 
 ## Rules
 

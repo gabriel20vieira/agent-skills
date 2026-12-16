@@ -12,9 +12,15 @@
 //   node lapidar.mjs check [<slug>]
 //   node lapidar.mjs close <slug>
 //   node lapidar.mjs list
+//   node lapidar.mjs page <slug> [--out <file.html>]
+//   node lapidar.mjs serve <slug> [--port 8790]
+//   node lapidar.mjs hints
+//   node lapidar.mjs brief <slug> [--out <file.md>]
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { renderPage } from "./page.mjs"
+import { startServer } from "./serve.mjs"
 
 export const PIECE_STATES = ["same", "change", "new", "remove"]
 export const CONTRADICTION_KINDS = ["docs-code", "request-request", "request-register", "decision-decision"]
@@ -28,7 +34,7 @@ function writeJson(path, value) {
     writeFileSync(path, JSON.stringify(value, null, 4) + "\n")
 }
 /** Lowercase, no accents: "Permissões" and "permissoes" match. */
-const fold = (text) => String(text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+const fold = (text) => String(text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
 
 export const paths = (root) => ({
     sessions: join(root, "docs", "lapidar"),
@@ -84,6 +90,7 @@ export function addRound({ root, slug, round, date = today() }) {
         alternatives: round.alternatives ?? [],
         forgotten: round.forgotten ?? [],
         neighbours: round.neighbours ?? [],
+        diagrams: round.diagrams ?? [],
         questions: (round.questions ?? []).map((item, index) => ({ id: item.id ?? `P${n}.${index + 1}`, ...item, answer: null })),
     }
     const problems = checkSession({ ...session, rounds: [...session.rounds, next] }, readRegister(root)).problems
@@ -104,7 +111,7 @@ function nextDecisionId(register, date) {
 }
 
 /** Records the answer to a question and turns it into a decision of the register. */
-export function answerQuestion({ root, slug, id, option, text, note = "", statement, supersedes = [], date = today() }) {
+export function answerQuestion({ root, slug, id, option, text, note = "", statement, supersedes = [], via, date = today() }) {
     const session = readSession(root, slug)
     if (session.status === "closed") throw new Error(`Lapidação "${slug}" is closed`)
     const question = allQuestions(session).find((item) => item.id === id)
@@ -139,7 +146,7 @@ export function answerQuestion({ root, slug, id, option, text, note = "", statem
     register.decisions.push(decision)
     writeJson(paths(root).register, register)
     writeRegisterMd(root, register)
-    question.answer = { ...(option ? { option } : { text }), ...(note ? { note } : {}), date, decision: decisionId }
+    question.answer = { ...(option ? { option } : { text }), ...(note ? { note } : {}), date, decision: decisionId, ...(via ? { via, seen: false } : {}) }
     saveSession(root, session)
     return decision
 }
@@ -240,6 +247,7 @@ export function checkSession(session, register = { decisions: [] }) {
             if (!PIECE_STATES.includes(piece.state)) problems.push(`round ${round.n}: piece ${piece.name} has state "${piece.state}" (${PIECE_STATES.join(", ")})`)
             if (piece.state !== "new" && !piece.source) warnings.push(`round ${round.n}: piece ${piece.name} says what exists without a source`)
         }
+        for (const diagram of round.diagrams ?? []) if (!diagram.mermaid) problems.push(`round ${round.n}: diagram "${diagram.title ?? ""}" has no mermaid`)
         for (const item of round.contradictions ?? []) {
             claim(item.id)
             if (!CONTRADICTION_KINDS.includes(item.kind)) problems.push(`${item.id}: kind "${item.kind}" (${CONTRADICTION_KINDS.join(", ")})`)
@@ -272,13 +280,24 @@ export function sessionStatus(session) {
     return { status: session.status, rounds: session.rounds.length, open, contradictions, answered: allQuestions(session).filter(answered) }
 }
 
-export function statusText(session) {
+/** Answers given in the browser that the agent has not seen yet; marks them seen. */
+export function takeBrowserAnswers(root, slug) {
+    const session = readSession(root, slug)
+    const fresh = allQuestions(session).filter((item) => item.answer?.via === "browser" && item.answer.seen === false)
+    if (!fresh.length) return []
+    for (const item of fresh) item.answer.seen = true
+    saveSession(root, session)
+    return fresh
+}
+
+export function statusText(session, fresh = []) {
     const state = sessionStatus(session)
     const lines = [`${session.title} (${session.slug}): ${session.status === "closed" ? "fechada" : "aberta"}, ${state.rounds} ronda(s)`]
     lines.push(state.open.length ? `Perguntas abertas: ${state.open.map((item) => `${item.id} ${item.question}`).join("; ")}` : "Perguntas abertas: nenhuma")
     lines.push(state.contradictions.length ? `Contradições por resolver: ${state.contradictions.map((item) => item.id).join(", ")}` : "Contradições por resolver: nenhuma")
     const last = session.rounds.at(-1)
     if (last?.pieces?.length) lines.push("Peças (última ronda):", ...last.pieces.map((piece) => `- ${piece.name}: ${LABEL[piece.state] ?? piece.state}${piece.want ? ` → ${piece.want}` : ""}`))
+    if (fresh.length) lines.push("Respostas novas do browser:", ...fresh.map((item) => `- ${item.id} → ${item.answer.option ?? `"${item.answer.text}"`}${item.answer.note ? ` (${item.answer.note})` : ""} = ${item.answer.decision}`))
     if (state.answered.length) lines.push("Respondidas:", ...state.answered.map((item) => `- ${item.id} → ${item.answer.option ?? item.answer.text} (${item.answer.decision})`))
     return lines.join("\n")
 }
@@ -314,9 +333,51 @@ export function listSessions(root) {
     })
 }
 
+// ---- atelier ------------------------------------------------------------------------------
+
+/** The atelier's project profile (docs/mocks/project.json), when the project has one. */
+export const readProfile = (root) => readJson(join(root, "docs", "mocks", "project.json"), null)
+
+/** What the profile says must not be forgotten in this project: the items of forgotten.md that apply. */
+export function profileHints(profile) {
+    if (!profile) return []
+    const hints = []
+    const rules = new Set((profile.rules ?? []).map((rule) => rule.id))
+    if (profile.permissions || rules.has("endpoint-permission")) hints.push({ item: "permissões", why: `cada endpoint verifica uma permissão${profile.permissions?.file ? ` (matriz em ${profile.permissions.file})` : ""}${profile.permissions?.roles?.length ? `; papéis: ${profile.permissions.roles.join(", ")}` : ""}` })
+    if (profile.tenant) hints.push({ item: "âmbito por empresa", why: `dados por ${profile.tenant.table ?? "empresa"} (${profile.tenant.column ?? "coluna"})${profile.tenant.param ? `, rotas sob [${profile.tenant.param}]` : ""}; únicos por empresa` })
+    if (profile.encryption) hints.push({ item: "dados cifrados", why: `campos pessoais com ${profile.encryption.types.join(", ")}${profile.encryption.backupList ? `; na lista do backup (${profile.encryption.backupList})` : ""}` })
+    const kind = profile.migrations?.kind
+    if (kind && kind !== "none") hints.push({ item: "migrações", why: `${kind}${profile.migrations.dir ? ` em ${profile.migrations.dir}` : ""}${profile.migrations.pattern ? ` (${profile.migrations.pattern})` : ""}` })
+    const tests = (profile.checks ?? []).some((command) => /\btest\b/.test(command))
+    hints.push({ item: "testes", why: tests ? "o projeto tem testes: que comportamento fica preso por um teste?" : "o projeto não tem testes: a verificação é typecheck e build, não pedir testes" })
+    if (profile.components?.dir) hints.push({ item: "componentes do projeto", why: `ecrãs novos usam ${profile.components.dir}${profile.components.prefix ? ` (prefixo ${profile.components.prefix})` : ""}` })
+    for (const rule of profile.rules ?? []) if (rule.text) hints.push({ item: `regra ${rule.id}`, why: rule.text })
+    return hints
+}
+
+/** A brief for the atelier from a closed (or settled) lapidação: what, decisions, pieces. */
+export function atelierBrief(root, slug) {
+    const session = readSession(root, slug)
+    const file = sessionFile(root, slug).split(/[\\/]/).pop()
+    const decisions = readRegister(root).decisions.filter((item) => item.status === "active" && item.source.startsWith(`docs/lapidar/${file}#`))
+    const pieces = new Map()
+    for (const round of session.rounds) for (const piece of round.pieces ?? []) pieces.set(piece.name, piece)
+    const groups = { new: "Novo", change: "Muda", remove: "Sai", same: "Fica igual" }
+    const lines = [`# Brief: ${session.title}`, "", `Da lapidação \`docs/lapidar/${file}\`${session.status === "closed" ? ` (fechada em ${session.closed})` : " (ainda aberta)"}.`, ""]
+    if (session.idea) lines.push("## O que se pretende", "", session.idea, "")
+    if (decisions.length) lines.push("## Decisões", "", ...decisions.map((item) => `- ${item.id}: ${item.statement}${item.why ? ` (porque ${item.why})` : ""}`), "")
+    for (const [state, label] of Object.entries(groups)) {
+        const list = [...pieces.values()].filter((piece) => piece.state === state)
+        if (list.length) lines.push(`## ${label}`, "", ...list.map((piece) => `- \`${piece.name}\`${piece.want && state !== "same" ? `: ${piece.want}` : piece.now ? `: ${piece.now}` : ""}${piece.source ? ` (${piece.source})` : ""}`), "")
+    }
+    const forgotten = session.rounds.flatMap((round) => round.forgotten ?? [])
+    if (forgotten.length) lines.push("## Não esquecer", "", ...forgotten.map((item) => `- ${item.item}: ${item.why}`), "")
+    return lines.join("\n")
+}
+
 // ---- cli ------------------------------------------------------------------------------------
 
-const USAGE = "Usage: lapidar.mjs new <slug> --title \"...\" [--idea \"...\"] | round <slug> --file <round.json> | answer <slug> <P1.2> (--option <id> | --text \"...\") [--note \"...\"] [--statement \"...\"] [--supersedes D-...] | status <slug> | recall <words...> | register | check [<slug>] | close <slug> | list"
+const USAGE = "Usage: lapidar.mjs hints | brief <slug> [--out <file.md>] | page <slug> [--out <file.html>] | serve <slug> [--port 8790] | new <slug> --title \"...\" [--idea \"...\"] | round <slug> --file <round.json> | answer <slug> <P1.2> (--option <id> | --text \"...\") [--note \"...\"] [--statement \"...\"] [--supersedes D-...] | status <slug> | recall <words...> | register | check [<slug>] | close <slug> | list"
 
 function parse(argv) {
     const words = []
@@ -359,9 +420,40 @@ export function main(argv, root = process.cwd()) {
             print(`${decision.id}: ${decision.statement}${decision.supersedes ? ` (substitui ${decision.supersedes.join(", ")})` : ""}`)
             break
         }
-        case "status":
-            print(statusText(readSession(root, rest[0])))
+        case "status": {
+            const fresh = takeBrowserAnswers(root, rest[0])
+            print(statusText(readSession(root, rest[0]), fresh))
             break
+        }
+        case "hints": {
+            const profile = readProfile(root)
+            if (!profile) {
+                print("Sem perfil do atelier (docs/mocks/project.json): usa a lista geral de references/forgotten.md.")
+                break
+            }
+            for (const hint of profileHints(profile)) print(`- ${hint.item}: ${hint.why}`)
+            break
+        }
+        case "brief": {
+            const text = atelierBrief(root, rest[0])
+            if (!options.out) {
+                print(text)
+                break
+            }
+            const out = resolve(root, options.out)
+            mkdirSync(dirname(out), { recursive: true })
+            writeFileSync(out, text)
+            print(`Wrote ${out}`)
+            break
+        }
+        case "page": {
+            const html = renderPage({ session: readSession(root, rest[0]), register: readRegister(root) })
+            const out = resolve(root, options.out ?? sessionFile(root, rest[0]).replace(/\.json$/, ".html"))
+            mkdirSync(dirname(out), { recursive: true })
+            writeFileSync(out, html)
+            print(`Wrote ${out}`)
+            break
+        }
         case "recall":
             if (!rest.length) throw new Error(`recall needs words\n${USAGE}`)
             print(recallText(recall({ root, words: rest })))
@@ -400,9 +492,35 @@ export function main(argv, root = process.cwd()) {
     return { code, text: out.join("\n") }
 }
 
+/** Serves the page of a lapidação; answers in the browser are recorded like `answer`. */
+export function serveSession({ root, slug, port = 8790 }) {
+    readSession(root, slug)
+    const state = () => ({ session: readSession(root, slug), register: readRegister(root) })
+    return startServer({
+        port,
+        state,
+        render: () => renderPage({ ...state(), live: true }),
+        answer: (body) => {
+            const allowed = { id: body.id, option: body.option, text: body.text, note: body.note }
+            for (const [key, value] of Object.entries(allowed)) if (value !== undefined && typeof value !== "string") throw new Error(`${key} must be text`)
+            answerQuestion({ root, slug, ...allowed, via: "browser" })
+            return state()
+        },
+    })
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-    try {
-        const { code, text } = main(process.argv.slice(2))
+    const argv = process.argv.slice(2)
+    if (argv[0] === "serve") {
+        const { words, options } = parse(argv)
+        serveSession({ root: process.cwd(), slug: words[1], port: Number(options.port ?? 8790) })
+            .then(({ url }) => console.log(`Lapidação "${words[1]}" at ${url} (Ctrl+C to stop)`))
+            .catch((error) => {
+                console.error(error.message)
+                process.exit(1)
+            })
+    } else try {
+        const { code, text } = main(argv)
         if (text) console.log(text)
         process.exit(code)
     } catch (error) {

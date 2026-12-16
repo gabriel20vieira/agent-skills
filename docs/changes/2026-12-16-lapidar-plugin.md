@@ -16,6 +16,13 @@ Sources: plugins/lapidar/, .claude-plugin/marketplace.json, README.md, CLAUDE.md
   permite e as escolhas curtas pela ferramenta de perguntas.
 - No fecho, sem pedir permissão: decisões gravadas, docs errados corrigidos, spec e entrada em
   `docs/changes/` escritas.
+- A pedido, uma página no browser (`lapidar.mjs serve`): uma aba por ronda e outra de decisões,
+  diagramas Mermaid e respostas que voltam ao JSON. `lapidar.mjs page` escreve a mesma página
+  num só ficheiro, para o chat.
+- Funciona também no chat normal (claude.ai, app Claude), com a skill em zip: lê o que o
+  utilizador cola ou carrega e entrega a lapidação e o registo como ficheiros.
+- Com o perfil do atelier: `lapidar.mjs hints` (o que não esquecer neste projeto) e
+  `lapidar.mjs brief` (o ponto de partida das mocks e da planta).
 
 ## Porquê
 
@@ -30,6 +37,4 @@ README da raiz, `CLAUDE.md`, `docs/architecture/overview.md`, spec e plano
 
 ## Seguimento
 
-- Fase 2: a página no browser (`lapidar.mjs serve`).
-- Fase 3: integração com o atelier (`plan current`, regras do perfil, passagem para mocks e
-  planta).
+Nada pendente da spec. Por experimentar: a skill carregada no claude.ai.

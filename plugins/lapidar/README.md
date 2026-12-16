@@ -15,8 +15,10 @@ For changes that are long, complex or need checking: the agent reads what the ap
 4. **Questions**: numbered (`P2.3`), each with why it matters, options with one recommended, the
    impact of each, and a visual (drawn inline when the session can, else in text).
 
-Text in the chat by default; short choices go through the clickable question tool. A browser page
-comes in a later version.
+Text in the chat by default; short choices go through the clickable question tool. On request,
+`lapidar.mjs serve <slug>` opens a page (a tab per round, decisions, Mermaid diagrams, clickable
+answers written back to the JSON); `lapidar.mjs page <slug>` writes the same page as one HTML
+file, for a chat artifact.
 
 ## Decision memory
 
@@ -39,7 +41,15 @@ the decisions, fixes the docs that were wrong or out of date, writes the spec an
 ## Script
 
 `skills/lapidar/scripts/lapidar.mjs`, no dependencies, run in the project folder:
-`new`, `round`, `answer`, `status`, `recall`, `register`, `check`, `close`, `list`.
+`new`, `round`, `answer`, `status`, `recall`, `register`, `check`, `close`, `list`, `page`, `serve`,
+`hints`, `brief`.
+
+## Atelier
+
+With the atelier's project profile (`docs/mocks/project.json`), `lapidar.mjs hints` lists what this
+project must not forget (permissions, tenant scope, encrypted fields, migrations, tests or not,
+components, written rules), and `lapidar.mjs brief <slug>` writes the brief the atelier's mocks and
+blueprint start from.
 
 ## Install
 
@@ -49,3 +59,14 @@ claude plugin install lapidar@gv-agent-skills
 ```
 
 Then `/reload-plugins`. Start with "lapida isto: <the idea>".
+
+### In the chat (claude.ai, the Claude app)
+
+The skill works there too, without a project folder: it reads what you paste or upload, and hands
+you the lapidação and `register.json` as files at the end of each round (keep `register.json` in a
+Project's knowledge so every chat remembers). Make the zip (the `lapidar/` folder with `SKILL.md`,
+references and scripts, without tests) and upload it in the app's skills settings:
+
+```powershell
+node plugins/lapidar/pack-skill.mjs --out lapidar.zip
+```
