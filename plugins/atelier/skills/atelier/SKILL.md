@@ -21,7 +21,7 @@ CREW="${CLAUDE_PLUGIN_ROOT}/skills/atelier/scripts/worktrees.mjs"
 | Phase | What | Read |
 |---|---|---|
 | 1. Brief | what is wanted, numbered decisions, which phases it needs | `references/brief.md` |
-| 2. Screens | interactive mocks with variants and options | `references/mocks.md` |
+| 2. Screens | interactive mocks with variants and options; a small change inline in the chat | `references/mocks.md`, `references/inline.md` |
 | 3. Theme | characteristics + colours, live | `references/theme-lab.md` |
 | 4. Blueprint | data, flows, API, code symbols, as one model the user decides on | `references/plan.md`, `references/flows.md` |
 | 5. Approval | the user keeps, changes or removes; you update until "yes" | `references/plan.md` |
@@ -35,6 +35,10 @@ Phases are optional and the brief says which ones the task needs:
 - a look only: brief and theme;
 - a large task that splits but needs no design (a refactor, a migration): brief, then build;
 - reading and analysing a large body of code or docs: `references/crew.md`, mode `analysis`.
+
+- a small change with something to choose (a button, a badge, an empty state, a label, a
+  column): alternatives drawn inline in the chat and one clickable choice, no mock page
+  (`references/inline.md`).
 
 A change of one or two files with nothing to decide needs none of this: just do it.
 
