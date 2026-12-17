@@ -58,6 +58,9 @@ components named like the project's (`AppTable`) point the `ui` brief at the pro
   tunes it and "Guardar como tema" saves it. Only the frame takes the theme. A specimen page
   (`new <slug> --themes "*"`) shows a look on a full sample screen; `theme export` hands it to
   the app.
+- **Small changes, inline.** One button, badge, empty state or label with 2 to 4 alternatives
+  needs no page: Claude draws them side by side in the chat, in your project's tokens, and asks
+  one clickable question. Nothing is written under `docs/mocks/`.
 - **Screenshots.** `shots` captures every variant on desktop, tablet and mobile with your
   Chrome or Edge, headless.
 

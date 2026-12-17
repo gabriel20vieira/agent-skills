@@ -1,6 +1,6 @@
 # Phase: screens (mocks)
 
-Read from the atelier skill when the phase needs screens. Before building something large, show it first. The user gets a short summary with numbered
+Read from the atelier skill when the phase needs screens. A single small piece with 2 to 4 alternatives (a button, a badge, an empty state) is shown inline in the chat instead (`references/inline.md`). Before building something large, show it first. The user gets a short summary with numbered
 decisions and a mock they can click through, sees screenshots of it, and says yes before any
 app code is written. Speak to the user in their language; mock texts follow `mocks.json`
 (`lang`, pt-PT by default).

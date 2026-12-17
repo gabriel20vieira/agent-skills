@@ -36,7 +36,7 @@ test("marketplace lists atelier instead of mock-kit and dev-crew", () => {
 test("plugin manifest", () => {
     const manifest = JSON.parse(read(pluginRoot, ".claude-plugin", "plugin.json"))
     assert.equal(manifest.name, "atelier")
-    assert.equal(manifest.version, "0.3.0")
+    assert.equal(manifest.version, "0.4.0")
     assert.ok(manifest.author?.name)
 })
 
@@ -45,7 +45,7 @@ test("one skill, routing by phase, and every cited file exists", () => {
     const text = read(skillDir, "SKILL.md")
     assert.match(text, /^---\nname: atelier\ndescription: Use /)
     for (const phase of ["Brief", "Screens", "Theme", "Blueprint", "Approval", "Build", "Check"]) assert.match(text, new RegExp(`\\| \\d\\. ${phase} \\|`), phase)
-    for (const name of ["brief.md", "mocks.md", "theme-lab.md", "plan.md", "flows.md", "crew.md", "crew-docs.md", "mock-checklist.md"]) assert.ok(text.includes(`references/${name}`), name)
+    for (const name of ["brief.md", "mocks.md", "theme-lab.md", "plan.md", "flows.md", "crew.md", "crew-docs.md", "mock-checklist.md", "inline.md"]) assert.ok(text.includes(`references/${name}`), name)
     const files = [join(skillDir, "SKILL.md"), ...readdirSync(join(skillDir, "references")).map((name) => join(skillDir, "references", name))]
     for (const file of files) {
         const body = readFileSync(file, "utf8")
