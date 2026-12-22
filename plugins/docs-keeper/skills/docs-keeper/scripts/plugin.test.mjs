@@ -18,7 +18,7 @@ test("marketplace lists docs-keeper", () => {
 test("plugin manifest", () => {
     const manifest = JSON.parse(readFileSync(join(pluginRoot, ".claude-plugin", "plugin.json"), "utf8"))
     assert.equal(manifest.name, "docs-keeper")
-    assert.equal(manifest.version, "0.2.0")
+    assert.equal(manifest.version, "0.2.1")
 })
 
 test("skill frontmatter and references", () => {

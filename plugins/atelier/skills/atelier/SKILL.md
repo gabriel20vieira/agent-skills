@@ -40,6 +40,18 @@ Phases are optional and the brief says which ones the task needs:
   column): alternatives drawn inline in the chat and one clickable choice, no mock page
   (`references/inline.md`).
 
+## With the other skills
+
+Each works alone; when they are installed, they hand over to one another:
+
+- **Before: `refine`.** The idea still has open questions or contradictions: settle it there
+  first. A closed session leaves the brief in `<mocks>/<slug>.brief.md`.
+- **After approval: `slice`.** The blueprint is more than one PR's worth: cut it into phases, then
+  build one phase at a time (`references/plan.md`, section 5).
+- **Always: the decision register** (`docs/decisions/register.json`, shared with `refine`). Before
+  proposing, `node "$ATELIER" recall <words>` for what the change touches; a decision it goes
+  against is said to the user, with its date, before anything is drawn.
+
 A change of one or two files with nothing to decide needs none of this: just do it.
 
 ## Where things live
@@ -60,6 +72,10 @@ cleanup, checks before commit, docs language) are in the project's `docs/setting
   link (`references/mock-checklist.md`).
 - Read what the user decided from the files (`choice <slug>`, `plan decisions <slug>`) and say it
   back in the chat before acting on it.
+- What the user settles goes to the register by itself: a mock's choice and a blueprint's
+  decisions when they are approved or resolved. Anything else worth remembering (a rule said in
+  the chat, a choice made inline that binds later screens): `node "$ATELIER" decide --topic "a,b"
+  --statement "..." --why "..."`, with `--supersedes <D-id>` when it replaces one.
 - The approved blueprint is the build's specification: briefs come from it (`plan briefs`), and
   the build ends with `plan verify`. A change of mind during the build goes back to the blueprint
   first.

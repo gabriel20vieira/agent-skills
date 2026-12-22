@@ -37,7 +37,8 @@ back what you moved or ticked on the board and asks which side stays. Nothing is
 ## With refine and atelier
 
 `new <slug> --from-refine <slug>` starts from a closed refine session (goal, decisions, pieces, ideas
-left aside); `--from-plan <slug>` links an atelier blueprint. The atelier's project profile gives
+left aside); `--from-plan <slug>` links an atelier blueprint: each phase names the pieces it builds, and the
+atelier checks the cut, briefs its crew and verifies the code one phase at a time. The atelier's project profile gives
 the migration pattern, permissions, tenant scope and the checks each phase runs.
 
 ## Script

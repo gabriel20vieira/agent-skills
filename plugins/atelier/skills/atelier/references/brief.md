@@ -13,6 +13,9 @@ Before any page or code, a short message to the user:
    (`references/crew-docs.md`), the code the change touches. Name what already exists that the
    change reuses.
 
+   Run `node "$ATELIER" recall <words>` for each subject: a decision already taken is quoted, not
+   asked again; one the request goes against is a decision for the user (keep it or replace it).
+
 Ask only what you cannot find out. Then start the first phase without waiting for a second yes,
 unless a decision blocks it.
 

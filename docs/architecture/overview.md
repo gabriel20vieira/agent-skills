@@ -2,7 +2,7 @@
 
 > Como o repo está organizado: um marketplace com seis plugins (web-foundation, atelier, docs-keeper, converge, refine, slice), o que cada um traz e onde vive.
 
-Updated: 2026-12-16
+Updated: 2026-12-22
 Sources: .claude-plugin/, skills/, templates/, modules/, plugins/
 
 ## O que é
@@ -40,4 +40,11 @@ O nome não pode ser `agent-skills`, que está reservado para os marketplaces da
   empresa, colunas cifradas, rotas com permissão, lógica, migrações) pelo adaptador
   `scripts/adapters/nuxt-drizzle.mjs`, guiado pelo perfil `docs/mocks/project.json`
   (`scripts/project.mjs`); o web-foundation é um perfil dele.
+- `refine`, `atelier` e `slice` passam o trabalho uns aos outros: o `refine` esclarece a ideia, o
+  `atelier` mostra-a e desenha a planta, o `slice` corta-a em fases, e o atelier constrói e
+  confere uma fase de cada vez (`plan phases`, `plan briefs --phase`, `plan verify --phase`, em
+  `scripts/phases.mjs`). Cada fase diz as peças da planta que constrói (`items`).
+- As decisões do `refine` e do `atelier` ficam num só registo por projeto,
+  `docs/decisions/register.json`. Cada plugin instala-se sozinho, por isso leva a sua cópia de
+  `scripts/register.mjs`; um teste garante que são iguais.
 - O índice de `docs/` no `CLAUDE.md` é escrito por `docs-index.mjs index`, nunca à mão.

@@ -96,6 +96,7 @@ export function newPlan({ root, slug, title, goal = "", fromRefineSlug, fromPlan
         const path = `docs/mocks/${fromPlanSlug}.plan.json`
         if (!existsSync(join(root, path))) throw new Error(`--from-plan: no ${path}`)
         plan.source.blueprint = path
+        plan.goal ||= readJson(join(root, path), {}).summary ?? ""
     }
     const file = join(dir, `${date}-${slug}.json`)
     writeJson(file, plan)
@@ -164,6 +165,9 @@ export function checkPlan(plan, facts = { hasTests: true, usedMigrations: new Se
         if (!STATUSES.includes(phase.status ?? "todo")) problems.push(`${at}: status "${phase.status}" (${STATUSES.join(", ")})`)
         for (const dep of phase.dependsOn ?? []) if (!ids.has(dep)) problems.push(`${at} depends on ${dep}, which is not a phase`)
         if (plan.mode === "platforms" && phase.platform && !(plan.platforms ?? []).includes(phase.platform)) problems.push(`${at}: platform "${phase.platform}" is not in platforms`)
+        // The blueprint pieces it builds: atelier's `plan phases` checks them against the blueprint.
+        if (phase.items !== undefined && !(Array.isArray(phase.items) && phase.items.every((id) => typeof id === "string" && id.includes(":")))) problems.push(`${at}: items is a list of blueprint ids ("table:coupons")`)
+        else if (plan.source?.blueprint && !phase.items?.length) warnings.push(`${at} names no piece of the blueprint (items): the atelier cannot build it on its own`)
         const layers = Object.keys(phase.layers ?? {}).filter((layer) => (phase.layers[layer] ?? []).length)
         for (const layer of Object.keys(phase.layers ?? {})) if (!LAYERS.includes(layer)) problems.push(`${at}: unknown layer "${layer}" (${LAYERS.join(", ")})`)
         if (!layers.length) problems.push(`${at} has no tasks`)
@@ -291,6 +295,7 @@ export function planMd(plan) {
             if (!tasks?.length) continue
             lines.push(`**${LAYER_LABEL[layer] ?? layer}**`, "", ...tasks.map((task) => `- [${task.status === "done" ? "x" : " "}] ${task.task}${task.kind ? ` (${task.kind})` : ""}`), "")
         }
+        if (phase.items?.length) lines.push(`Peças da planta: ${phase.items.map((id) => `\`${id}\``).join(", ")}`, "")
         if (phase.doneWhen?.length) lines.push("Feito quando:", "", ...phase.doneWhen.map((item) => `- ${item}`), "")
         if (phase.verify?.length) lines.push("Verificar:", "", ...phase.verify.map((item) => `- ${item}`), "")
         const extra = [phase.risk && `Risco: ${phase.risk}`, phase.rollback && `Desfazer: ${phase.rollback}`, phase.flag && `Flag: ${phase.flag}`, phase.due && `Prazo: ${phase.due}`, phase.onlyLayerBecause && `Só uma camada porque: ${phase.onlyLayerBecause}`].filter(Boolean)

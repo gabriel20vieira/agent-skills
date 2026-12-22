@@ -1,12 +1,13 @@
 // node --test plugins/atelier/skills/atelier/scripts/plan.test.mjs
 import assert from "node:assert/strict"
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, test } from "node:test"
 import { buildGraph, diffPlan, fall, impact, planAreas, reviewText, validatePlan, verifyPlan } from "../assets/kit/plan.js"
 import { checkKit, init, newMock } from "./kit.mjs"
-import { checkPlans, decisionsText, getReview, newPlan, planBriefs, planImpact, readPlan, resolvePlan, saveReview, setDecision, setPlanStatus } from "./plan.mjs"
+import { checkPlans, decisionsText, getReview, newPlan, planBriefs, planImpact, planPhases, readPlan, resolvePlan, saveReview, setDecision, setPlanStatus, verifyBuild } from "./plan.mjs"
+import { readRegister } from "./register.mjs"
 
 const PLAN = {
     title: "Checkout",
@@ -214,6 +215,9 @@ test("resolve takes the removals out of the model and keeps the changes to make"
     const result = resolvePlan({ ...ctx, slug: "checkout" })
     assert.ok(result.removed.includes("table:shipping_methods"))
     assert.deepEqual(result.changes, [{ id: "symbol:CheckoutPage", note: "show the discount" }])
+    assert.deepEqual(result.decisions.map((item) => [item.statement, item.source]), [["Checkout: fica de fora Envio expresso (feature:envio)", "docs/mocks/checkout.plan.json#feature:envio"]], "the review forgets it, the register does not; code symbols are not recorded")
+    assert.deepEqual(resolvePlan({ ...ctx, slug: "checkout" }).decisions, [])
+    assert.equal(readRegister(root).decisions.length, 1)
     const model = readPlan({ ...ctx, slug: "checkout" })
     assert.deepEqual(model.features.map((feature) => feature.id), ["cupoes"])
     assert.ok(!model.tables.some((table) => table.id === "shipping_methods"))
@@ -222,4 +226,83 @@ test("resolve takes the removals out of the model and keeps the changes to make"
     assert.deepEqual(Object.keys(getReview({ ...ctx, slug: "checkout" })), ["symbol:CheckoutPage"])
     setPlanStatus({ ...ctx, slug: "checkout", status: "aprovada" })
     assert.throws(() => setPlanStatus({ ...ctx, slug: "checkout", status: "done" }), /Invalid status/)
+})
+
+// Phases: the same blueprint cut by a slice plan.
+
+const PHASES = [
+    { id: "F1", title: "Envio", goal: "Choose the shipping", status: "todo", dependsOn: [], items: ["feature:envio"], doneWhen: ["methods listed"], layers: { db: [{ task: "create shipping_methods", kind: "expand" }], api: [{ task: "list the methods" }], docs: [{ task: "describe shipping" }] } },
+    { id: "F2", title: "Cupões", goal: "Use a coupon", status: "todo", dependsOn: ["F1"], items: ["feature:cupoes", "screen:checkout"], layers: { ui: [{ task: "coupon field" }] } },
+    { id: "F3", title: "Limpeza", goal: "Old field gone", status: "todo", dependsOn: ["F2"], items: ["column:orders.discount_text"], layers: { db: [{ task: "drop discount_text", kind: "contract" }] } },
+]
+function phased(phases = PHASES) {
+    writeFileSync(join(root, "docs/mocks/checkout.plan.json"), JSON.stringify(clone()))
+    setDecision({ ...ctx, slug: "checkout", id: "symbol:CheckoutPage", action: null })
+    mkdirSync(join(root, "docs/slices"), { recursive: true })
+    writeFileSync(join(root, "docs/slices/2026-12-22-loja.json"), JSON.stringify({ slug: "loja", source: { blueprint: "docs/mocks/checkout.plan.json" }, phases }))
+}
+
+test("phases: every piece follows the one it hangs from, helpers follow who uses them", () => {
+    phased()
+    const { slices, of, problems } = planPhases({ ...ctx, slug: "checkout" })
+    assert.equal(slices, "loja")
+    assert.deepEqual(problems, [])
+    for (const [id, phase] of Object.entries({
+        "table:shipping_methods": "F1", "column:shipping_methods.id": "F1", "file:server/api/shipping-methods.get.ts": "F1",
+        "column:orders.coupon_id": "F2", "symbol:applyCoupon": "F2", "symbol:DiscountRule": "F2", "symbol:DiscountRule.apply": "F2", "file:app/pages/checkout.vue": "F2",
+        "column:orders.discount_text": "F3",
+    })) assert.deepEqual(of.get(id), [phase], id)
+})
+
+test("phases that leave something out, or build it before what it needs, are refused", () => {
+    phased([{ ...PHASES[0], items: ["feature:envio", "service:coupons.apply", "table:ghost"] }, { ...PHASES[1], items: ["feature:cupoes"] }])
+    const { problems } = planPhases({ ...ctx, slug: "checkout" })
+    for (const text of ["table:ghost, which is not in the blueprint", "service:coupons.apply (F1) needs table:coupons, built in F2", "column:orders.discount_text (remove) is in no phase", "screen:checkout (change) is in no phase"]) assert.ok(problems.some((line) => line.includes(text)), text)
+    assert.throws(() => planBriefs({ ...ctx, slug: "checkout", phase: "F1" }), /do not fit the blueprint/)
+    assert.throws(() => planPhases({ ...ctx, slug: "checkout", slices: "other" }), /No slice plan "other"/)
+})
+
+test("briefs of a phase carry only its pieces, its goal and its tasks", () => {
+    phased()
+    const briefs = planBriefs({ ...ctx, slug: "checkout", phase: "F1" })
+    assert.deepEqual(briefs.map((brief) => brief.name).sort(), ["api", "data"])
+    const all = briefs.map((brief) => brief.text).join("\n")
+    assert.match(all, /Phase: F1 Envio/)
+    assert.match(all, /Done when:\n- methods listed/)
+    assert.doesNotMatch(all, /coupon/)
+    const data = briefs.find((brief) => brief.name === "data").text
+    assert.match(data, /- db: create shipping_methods \(expand\)/)
+    assert.doesNotMatch(data, /list the methods/)
+    assert.match(data, /- docs: describe shipping/, "a task with no area goes to every brief")
+    assert.throws(() => planBriefs({ ...ctx, slug: "checkout", phase: "F9" }), /No phase F9/)
+    assert.equal(planBriefs({ ...ctx, slug: "checkout" }).length, 3, "without a phase, the whole blueprint")
+})
+
+test("a file written in two phases is created in the first and changed in the second", () => {
+    const plan = clone()
+    plan.files[1].symbols.push({ name: "listShipping", kind: "function", for: ["endpoint:GET /api/shipping-methods"] })
+    phased()
+    writeFileSync(join(root, "docs/mocks/checkout.plan.json"), JSON.stringify(plan))
+    const api = (phase) => planBriefs({ ...ctx, slug: "checkout", phase }).find((brief) => brief.name === "api").text
+    assert.match(api("F1"), /- create `server\/services\/coupons\.ts`\n {2}- function `listShipping`/)
+    assert.doesNotMatch(api("F1"), /applyCoupon/)
+    assert.match(api("F2"), /- change `server\/services\/coupons\.ts`/)
+    assert.doesNotMatch(api("F2"), /listShipping/)
+})
+
+test("verify up to a phase: later pieces are not missing, later removals are not left over", () => {
+    phased()
+    const current = {
+        adapter: "test",
+        tables: [{ id: "orders", columns: [{ name: "id" }, { name: "discount_text" }] }, { id: "shipping_methods", columns: [{ name: "id" }] }],
+        endpoints: [{ id: "GET /api/shipping-methods" }],
+        files: [{ path: "server/db/schema/shipping.ts", symbols: [{ name: "shippingMethods" }] }, { path: "server/api/shipping-methods.get.ts", symbols: [] }, { path: "app/pages/checkout.vue", symbols: [] }],
+    }
+    const verify = (phase) => verifyBuild({ ...ctx, slug: "checkout", phase, current })
+    assert.deepEqual([verify("F1").missing, verify("F1").leftover, verify("F1").warnings], [[], [], []])
+    assert.ok(verify("F2").missing.includes("table:coupons"))
+    assert.deepEqual(verify("F2").leftover, [])
+    assert.deepEqual(verify("F3").leftover, ["column:orders.discount_text"])
+    current.tables.push({ id: "coupons", columns: [] })
+    assert.ok(verify("F1").warnings.some((line) => line.includes("table:coupons is already in the code, but it belongs to F2")))
 })

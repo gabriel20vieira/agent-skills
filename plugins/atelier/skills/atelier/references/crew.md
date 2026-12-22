@@ -79,7 +79,8 @@ as two passes with their own plan.
    framework the user did not ask for.
 3. **Plan.** With an approved blueprint (`references/plan.md`), the plan comes from it:
    `node "$ATELIER" plan briefs <slug>` gives one area per build area, with its files and
-   every symbol; each brief's task is that text, plus `Read first:` the blueprint
+   every symbol (with `--phase F2` when the blueprint is built in phases: one run per phase, the
+   phase in the `runId`); each brief's task is that text, plus `Read first:` the blueprint
    (`<slug>.plan.json`). Otherwise write a short plan: the mode, the tasks, which tasks can run at the same time
    (they share no files and no slice), and the pieces of each task: one developer per
    piece, a checker for a verification. Record the decisions the plan makes. Pick `runId` as
@@ -130,6 +131,7 @@ as two passes with their own plan.
 9. **Final check.** Launch a checker in `check` mode on the run worktree with the project's
    full checks (`checks.full` in `docs/settings.md` when set, else the profile's `checks`, and
    the tests when the project has them). With a blueprint, also run `node "$ATELIER" plan verify <slug>`
+    (with the run's `--phase`)
    in the run worktree (`--dir` relative to it): anything missing or left over is a failure.
 10. **Review.** Read `git -C <runPath> diff <base>..HEAD` and judge it against the plan and the
     docs read in step 2. Decide `accepted` or `rejected`, with a one-line verdict.

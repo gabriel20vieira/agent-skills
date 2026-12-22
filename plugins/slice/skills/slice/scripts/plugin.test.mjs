@@ -20,7 +20,7 @@ test("marketplace lists slice", () => {
 test("plugin manifest and license", () => {
     const manifest = JSON.parse(read(join(pluginRoot, ".claude-plugin", "plugin.json")))
     assert.equal(manifest.name, "slice")
-    assert.equal(manifest.version, "0.1.0")
+    assert.equal(manifest.version, "0.2.0")
     assert.equal(manifest.license, "MIT")
     assert.ok(existsSync(join(pluginRoot, "LICENSE")))
 })

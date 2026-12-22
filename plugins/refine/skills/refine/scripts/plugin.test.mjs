@@ -20,7 +20,7 @@ test("marketplace lists refine", () => {
 test("plugin manifest and license", () => {
     const manifest = JSON.parse(read(join(pluginRoot, ".claude-plugin", "plugin.json")))
     assert.equal(manifest.name, "refine")
-    assert.equal(manifest.version, "0.1.0")
+    assert.equal(manifest.version, "0.2.0")
     assert.equal(manifest.license, "MIT")
     assert.ok(existsSync(join(pluginRoot, "LICENSE")))
 })
@@ -62,4 +62,9 @@ test("the skill keeps its rules: text by default, visuals inline, recall, close 
     assert.match(text, /\$REFINE" hints/)
     assert.match(text, /\$REFINE" brief/)
     assert.match(read(join(skillDir, "references", "close.md")), /without asking for\s+permission/)
+})
+
+test("register.mjs is the same file as in the atelier plugin (each installs on its own)", () => {
+    const here = readFileSync(join(import.meta.dirname, "register.mjs"), "utf8")
+    assert.equal(here, readFileSync(join(import.meta.dirname, "../../../../atelier/skills/atelier/scripts/register.mjs"), "utf8"))
 })

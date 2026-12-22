@@ -2,7 +2,8 @@
 
 One per project: `docs/decisions/register.json`, the source, and `docs/decisions/register.md`,
 generated from it (`refine.mjs register`; `answer` and `close` regenerate it). Never edit the
-Markdown by hand.
+Markdown by hand. The atelier writes to the same register what the user decides on its mocks and
+blueprints (`source` such as `docs/mocks/checkout.plan.json#feature:envio`).
 
 ```json
 {

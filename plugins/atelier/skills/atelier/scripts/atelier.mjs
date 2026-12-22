@@ -22,6 +22,10 @@
 //   node atelier.mjs plan check [<slug>] | current | diff <slug> | impact <slug> --id <id>
 //   node atelier.mjs plan decisions <slug> [--id <id> --action keep|change|remove|none --note "..."]
 //   node atelier.mjs plan resolve|briefs|verify|page <slug> | plan status <slug> --status aprovada
+//   node atelier.mjs plan phases <slug> [--slices <slug>]   (the blueprint against its slice plan)
+//   node atelier.mjs plan briefs|verify <slug> --phase F2 [--slices <slug>]
+//   node atelier.mjs recall <words...>   (decisions already taken, docs/decisions/register.json)
+//   node atelier.mjs decide --topic "a,b" --statement "..." [--why "..."] [--source "..."] [--supersedes D-...]
 //   node atelier.mjs shots <slug> [--variants A] [--options "X,Y"] [--themes "a,b"] [--style style:id] [--colors palette:id] [--mode dark] [--browser path]
 //
 // Runs in the repo of the current folder; --dir is relative to the repo root.
@@ -32,12 +36,13 @@ import { fileURLToPath } from "node:url"
 import { scale } from "../assets/kit/color.js"
 import { addComponent, applyTheme, ASPECT_KEYS, buildIndex, checkKit, getChoice, init, newMock, parseOptions, renderIndex, setChoice, setStatus, used, writeTheme } from "./kit.mjs"
 import { ensureLaunch, projectComponents, readProfile, writeProfile } from "./project.mjs"
-import { checkPlans, currentState, decisionsText, diffWithCode, newPlan, planBriefs, planImpact, readPlan, resolvePlan, saveReview, setDecision, setPlanStatus, verifyBuild, writePlanPage } from "./plan.mjs"
+import { checkPlans, currentState, decisionsText, diffWithCode, newPlan, planBriefs, planImpact, planPhases, readPlan, resolvePlan, saveReview, setDecision, setPlanStatus, verifyBuild, writePlanPage } from "./plan.mjs"
+import { recall, recallText, recordDecision, recordFromSource } from "./register.mjs"
 import { launchEntry, startServer } from "./serve.mjs"
 import { findBrowser, takeShots } from "./shots.mjs"
 import { exportTheme, newTheme, readThemes, saveTheme, searchData, themeContrast } from "./themes.mjs"
 
-const USAGE = "Usage: atelier.mjs init | theme [list|new|presets|fonts|palettes|palette|contrast|apply|export] | new <slug> --title \"...\" [--themes a,b] | component <Name> --desc \"...\" | index | check [--strict] | used <slug> | status <slug> <status> | choice <slug> [--variant B --options \"Y,Z\" --theme t --mode dark --style style:id --colors palette:id] | plan [new|check|current|diff|impact|decisions|resolve|briefs|verify|status|page] <slug> | project [detect|write|launch|components] | serve | shots <slug> [--themes a,b --style id --colors id]"
+const USAGE = "Usage: atelier.mjs init | theme [list|new|presets|fonts|palettes|palette|contrast|apply|export] | new <slug> --title \"...\" [--themes a,b] | component <Name> --desc \"...\" | index | check [--strict] | used <slug> | status <slug> <status> | choice <slug> [--variant B --options \"Y,Z\" --theme t --mode dark --style style:id --colors palette:id] | plan [new|check|current|diff|impact|decisions|resolve|phases|briefs|verify|status|page] <slug> [--phase F2] | recall <words> | decide --topic a,b --statement \"...\" | project [detect|write|launch|components] | serve | shots <slug> [--themes a,b --style id --colors id]"
 const FLAGS = new Set(["update-shell", "strict", "raw"])
 const list = (value) => (value ?? "").split(",").map((item) => item.trim()).filter(Boolean)
 
@@ -109,6 +114,22 @@ function themeCommand(ctx, action, name, options) {
     }
 }
 
+const reportDecisions = (decisions) => {
+    for (const item of decisions) console.log(`recorded ${item.id}: ${item.statement}`)
+}
+
+/** An approved mock with something to choose: what was chosen is a decision of the project. */
+function recordChoice(ctx, mock) {
+    const choice = getChoice({ ...ctx, slug: mock.file.replace(/\.html$/, "") })
+    const alternatives = (mock.variants ?? []).length > 1 || Object.values(mock.options ?? {}).flat().length > 0 || choice.theme !== undefined
+    if (!alternatives) return []
+    const picks = Object.values(choice.picks ?? {}).filter(Boolean)
+    const parts = [`variante ${choice.variant}`, choice.options.length ? `com ${choice.options.join(", ")}` : "", choice.theme ? `tema ${choice.theme} (${choice.mode})${picks.length ? ` com ${picks.join(", ")}` : ""}` : ""].filter(Boolean)
+    const slug = mock.file.replace(/\.html$/, "")
+    const decision = recordFromSource({ root: ctx.root, topic: [slug, "ecrã"], statement: `${mock.title}: ${parts.join(", ")}`, source: `${ctx.dir}/${mock.file}#choice` })
+    return decision ? [decision] : []
+}
+
 /** `plan <action> <slug>`: blueprints (data, flows, API, code) and the user's decisions on them. */
 function planCommand(ctx, action, slug, options) {
     const print = (value) => console.log(typeof value === "string" ? value : JSON.stringify(value, null, 4))
@@ -151,14 +172,22 @@ function planCommand(ctx, action, slug, options) {
             console.log(`Removed from the blueprint: ${result.removed.length}${result.removed.length ? ` (${result.removed.join(", ")})` : ""}`)
             if (result.adjust.length) console.log(`Adjust: ${result.adjust.join(", ")}`)
             for (const change of result.changes) console.log(`Change ${change.id}: ${change.note}`)
+            reportDecisions(result.decisions)
             return 0
         }
+        case "phases": {
+            const { phases, of, problems, warnings } = planPhases({ ...ctx, slug, slices: options.slices })
+            for (const phase of phases) console.log(`${phase.id} ${phase.title} (${phase.status ?? "todo"}): ${[...of].filter(([id, at]) => at.includes(phase.id) && !/^(symbol|column|state):/.test(id)).map(([id]) => id).join(", ") || "no pieces"}`)
+            report({ problems, warnings })
+            console.log(problems.length ? `${problems.length} problems` : "The phases fit the blueprint")
+            return problems.length ? 1 : 0
+        }
         case "briefs": {
-            for (const area of planBriefs({ ...ctx, slug })) console.log(`${area.text}\n\n---\n`)
+            for (const area of planBriefs({ ...ctx, slug, phase: options.phase, slices: options.slices })) console.log(`${area.text}\n\n---\n`)
             return 0
         }
         case "verify": {
-            const result = verifyBuild({ ...ctx, slug })
+            const result = verifyBuild({ ...ctx, slug, phase: options.phase, slices: options.slices })
             if (!result.adapter) {
                 console.log(result.note)
                 return 0
@@ -167,11 +196,11 @@ function planCommand(ctx, action, slug, options) {
             for (const id of result.leftover) console.log(`leftover: ${id}`)
             report(result)
             const failed = result.missing.length + result.leftover.length + result.problems.length
-            console.log(failed ? `${result.missing.length} missing, ${result.leftover.length} leftover, ${result.problems.length} rule problems` : "The code matches the blueprint")
+            console.log(failed ? `${result.missing.length} missing, ${result.leftover.length} leftover, ${result.problems.length} rule problems` : options.phase ? `The code matches the blueprint up to ${options.phase}` : "The code matches the blueprint")
             return failed ? 1 : 0
         }
         case "status": {
-            setPlanStatus({ ...ctx, slug, status: options.status ?? options.to })
+            reportDecisions(setPlanStatus({ ...ctx, slug, status: options.status ?? options.to }))
             return 0
         }
         case "page": {
@@ -289,6 +318,18 @@ async function main(argv) {
         case "status": {
             const mock = setStatus({ ...ctx, slug: first, status: second })
             console.log(`${mock.file}: ${mock.status}`)
+            if (second === "aprovada") reportDecisions(recordChoice(ctx, mock))
+            return 0
+        }
+        case "recall": {
+            const words = positional.slice(1)
+            if (!words.length) throw new Error(`recall needs words\n${USAGE}`)
+            console.log(recallText(recall({ root, words })))
+            return 0
+        }
+        case "decide": {
+            if (!options.statement || !options.topic) throw new Error(`decide needs --topic and --statement\n${USAGE}`)
+            reportDecisions([recordDecision({ root, topic: list(options.topic), statement: options.statement, why: options.why, source: options.source ?? "chat", supersedes: list(options.supersedes) })])
             return 0
         }
         case "choice": {

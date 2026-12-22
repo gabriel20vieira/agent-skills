@@ -81,6 +81,8 @@ category, one file per topic), its file format (`Updated:` and `Sources:`), and 
 its entry in `docs/changes/` (`docs-index.mjs change <slug>`), linking the run log. Otherwise follow
 the project's existing docs layout when it has one, or this default:
 
+- `docs/decisions/register.json`: every decision settled with the user, written by the scripts
+  (`atelier.mjs decide`, `refine.mjs answer`), never by hand; read it with `atelier.mjs recall`.
 - `docs/decisions/<yyyy-mm-dd>-<slug>.md`: one decision per file (Context, Decision,
   Consequences, Alternatives, `Run: <runId>`).
 - `docs/runs/<runId>.md`: the run log.

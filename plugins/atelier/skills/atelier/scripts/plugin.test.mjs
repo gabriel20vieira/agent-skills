@@ -36,7 +36,7 @@ test("marketplace lists atelier instead of mock-kit and dev-crew", () => {
 test("plugin manifest", () => {
     const manifest = JSON.parse(read(pluginRoot, ".claude-plugin", "plugin.json"))
     assert.equal(manifest.name, "atelier")
-    assert.equal(manifest.version, "0.4.0")
+    assert.equal(manifest.version, "0.5.0")
     assert.ok(manifest.author?.name)
 })
 
@@ -173,4 +173,9 @@ test("the plugin has no dashboard", () => {
     }
     walk(pluginRoot)
     for (const path of files) assert.doesNotMatch(readFileSync(path, "utf8"), /ArtifactData|dashboard/i, `${path} mentions a dashboard`)
+})
+
+test("register.mjs is the same file as in the refine plugin (each installs on its own)", () => {
+    const here = readFileSync(join(import.meta.dirname, "register.mjs"), "utf8")
+    assert.equal(here, readFileSync(join(import.meta.dirname, "../../../../refine/skills/refine/scripts/register.mjs"), "utf8"))
 })

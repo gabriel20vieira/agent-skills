@@ -21,7 +21,9 @@ permission**: the loop already settled it with the user.
    `docs-index.mjs change`).
 5. **Next step**, in the closing message: build it, or, when the atelier is installed and the
    change has screens or data, its mocks and blueprint: `refine.mjs brief <slug> --out
-   docs/mocks/<slug>.brief.md` gives the atelier's brief phase its starting point.
+   docs/mocks/<slug>.brief.md` gives the atelier's brief phase its starting point. With nothing to
+   draw and more than one PR's worth of work, the slice skill: `slice.mjs new <slug> --title
+   "..." --from-refine <slug>`.
 
 In the chat (no repository), steps 1 to 4 produce files to download: the register, the fixed
 docs, the spec. Say which file replaces which.

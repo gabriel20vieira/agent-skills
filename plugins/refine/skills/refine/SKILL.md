@@ -42,7 +42,8 @@ REFINE="${CLAUDE_PLUGIN_ROOT}/skills/refine/scripts/refine.mjs"   # Claude Code 
 2. `node "$REFINE" new <slug> --title "..." --idea "<the user's words>"`.
 3. **Recall.** `node "$REFINE" recall <topic words>` for each topic the idea touches. Every
    active decision the idea goes against becomes a contradiction of kind `request-register`
-   (`references/decisions.md`).
+   (`references/decisions.md`). The register also holds what was decided on the atelier's mocks and
+   blueprints (`source` under `docs/mocks/`).
 4. **Read what exists**: `CLAUDE.md`, the docs under `docs/` that cover the subject, and the code
    it touches. Never say what exists from memory: every piece has its source (`file:line`).
 5. **The project's own checklist.** `node "$REFINE" hints`: when the project has the atelier's
@@ -107,8 +108,14 @@ asking again, `references/close.md`: decisions recorded, wrong docs fixed, spec 
 entry written, the next step said. Never commit or push unless `docs/settings.md`
 (`git.pushAndPr`) says so.
 
-When the change has screens or data and the atelier is installed, the next step is its mocks and
-blueprint: `node "$REFINE" brief <slug> --out docs/mocks/<slug>.brief.md` writes the brief it
+**Hand over** (say which one, and go on when the user agrees):
+
+- screens, data, API or flows to see first, and the atelier is installed: its mocks and blueprint;
+- nothing to draw, but more than one PR's worth of work, and the slice skill is installed: cut it
+  into phases (`slice.mjs new <slug> --title "..." --from-refine <slug>`);
+- small and clear: build it.
+
+For the atelier, `node "$REFINE" brief <slug> --out docs/mocks/<slug>.brief.md` writes the brief it
 starts from (the decisions, the pieces by state, what not to forget).
 
 ## Rules
