@@ -36,7 +36,8 @@ the decisions, fixes the docs that were wrong or out of date, writes the spec an
 ## Files in the project
 
 - `docs/refine/<date>-<slug>.json`: one per refine session (rounds, answers), kept in git.
-- `docs/decisions/register.json` and `register.md`: one register per project.
+- `docs/decisions/register.json` and `register.md`: one register per project, shared with the
+  atelier, which adds what you decide on its mocks and blueprints.
 
 ## Script
 

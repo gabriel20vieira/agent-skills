@@ -6,6 +6,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { buildGraph, checkRules, DECISIONS, RULES, diffPlan, fall, fileSymbols, impact, planAreas, removedByReview, reviewText, validatePlan, verifyPlan } from "../assets/kit/plan.js"
 import { projectState, readProfile } from "./project.mjs"
+import { assignPhases, findSlices, phaseLines, phaseScope } from "./phases.mjs"
+import { recordFromSource } from "./register.mjs"
 import { buildIndex, headBlock, STATUSES, TEMPLATES } from "./kit.mjs"
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/
@@ -158,11 +160,32 @@ export function planImpact({ root, dir, slug, id }) {
     return impact(nodes, getReview({ root, dir, slug }), id)
 }
 
+// Decisions on code (symbols, files, migrations) are how it is built, not what was decided.
+const RECORDED = new Set(["feature", "screen", "table", "column", "state", "sequence", "endpoint", "service", "event", "job", "flow", "role", "permission"])
+
+/** The user's removals and changes as decisions of the project's register (docs/decisions/). */
+export function recordReview({ root, dir, slug }) {
+    const plan = readPlan({ root, dir, slug })
+    const nodes = buildGraph(plan)
+    const recorded = []
+    for (const [id, value] of Object.entries(getReview({ root, dir, slug }))) {
+        const node = nodes.get(id)
+        if (!node || !RECORDED.has(node.type) || !(value.action === "remove" || (value.action === "change" && value.note))) continue
+        const name = node.label === id.slice(id.indexOf(":") + 1) ? id : `${node.label} (${id})`
+        const statement = value.action === "remove" ? `${plan.title}: fica de fora ${name}` : `${plan.title}: ${name} muda: ${value.note}`
+        const decision = recordFromSource({ root, topic: [slug, node.label], statement, why: value.action === "remove" ? value.note ?? "" : "", source: `${dir}/${slug}.plan.json#${id}` })
+        if (decision) recorded.push(decision)
+    }
+    return recorded
+}
+
 /**
  * Applies the removals: everything that fell leaves the model, and those decisions leave the
- * review. Decisions to change stay, for the agent to edit the model and then clear them.
+ * review. Decisions to change stay, for the agent to edit the model and then clear them. What was
+ * decided goes to the register first, because the review forgets it.
  */
 export function resolvePlan({ root, dir, slug }) {
+    const decisions = recordReview({ root, dir, slug })
     const p = planPaths(root, dir, slug)
     const plan = readPlan({ root, dir, slug })
     const registry = loadRegistry(p)
@@ -191,7 +214,7 @@ export function resolvePlan({ root, dir, slug }) {
     const changes = Object.entries(entry.review ?? {}).filter(([, value]) => value.action === "change").map(([id, value]) => ({ id, note: value.note ?? "" }))
     entry.review = Object.fromEntries(Object.entries(entry.review ?? {}).filter(([id, value]) => value.action !== "remove" && !gone(id)))
     writeJson(p.registry, registry)
-    return { removed: [...removed.keys()], adjust: [...adjust.keys()], changes }
+    return { removed: [...removed.keys()], adjust: [...adjust.keys()], changes, decisions }
 }
 
 /** The project's current state through its profile's adapter (null when none applies). */
@@ -207,12 +230,46 @@ export function diffWithCode({ root, dir, slug, current = currentState({ root, d
     return { adapter: current.adapter, problems: [...diff.problems, ...rules.problems], warnings: [...diff.warnings, ...rules.warnings] }
 }
 
-export function verifyBuild({ root, dir, slug, current = currentState({ root, dir }) }) {
+/** The blueprint against its slice plan: each phase's pieces, what no phase builds, wrong order. */
+export function planPhases({ root, dir, slug, slices }) {
+    const { phases = [], ...sliced } = findSlices({ root, dir, slug, slices })
+    const result = assignPhases(readPlan({ root, dir, slug }), getReview({ root, dir, slug }), phases)
+    return { slices: sliced.slug, phases, ...result }
+}
+
+/** The same, refusing a cut that would leave something unbuilt or built before what it needs. */
+function soundPhases(ctx) {
+    const result = planPhases(ctx)
+    if (result.problems.length) throw new Error(`The phases of "${result.slices}" do not fit the blueprint:\n${result.problems.map((line) => `- ${line}`).join("\n")}`)
+    return result
+}
+
+/** With a phase: only what it and the phases before it build is expected. */
+export function verifyBuild({ root, dir, slug, phase, slices, current = currentState({ root, dir }) }) {
     if (!current) return { adapter: null, missing: [], leftover: [], problems: [], note: "no adapter recognises this project: verify by reading the code" }
     const plan = readPlan({ root, dir, slug })
     const review = getReview({ root, dir, slug })
-    const rules = checkRules(plan, readProfile({ root, dir }), current, review, "verify")
-    return { adapter: current.adapter, ...verifyPlan(plan, current, review), problems: rules.problems, warnings: rules.warnings }
+    const profile = readProfile({ root, dir })
+    const all = verifyPlan(plan, current, review)
+    if (!phase) {
+        const rules = checkRules(plan, profile, current, review, "verify")
+        return { adapter: current.adapter, ...all, problems: rules.problems, warnings: rules.warnings }
+    }
+    const { of, phases } = soundPhases({ root, dir, slug, slices })
+    const scope = phaseScope(phases, phase)
+    const nodes = buildGraph(plan)
+    const later = (id) => of.has(id) && !of.get(id).some((at) => scope.has(at))
+    // To the rules, what a later phase creates is not there yet.
+    const upTo = { ...review, ...Object.fromEntries([...nodes.values()].filter((node) => node.status === "new" && later(node.id)).map((node) => [node.id, { action: "remove" }])) }
+    const rules = checkRules(plan, profile, current, upTo, "verify")
+    const early = verifyPlan(plan, current, upTo).leftover.filter((id) => nodes.get(id).status === "new" && later(id))
+    return {
+        adapter: current.adapter,
+        missing: all.missing.filter((id) => !(nodes.get(id).status === "new" && later(id))),
+        leftover: all.leftover.filter((id) => !(nodes.get(id).status === "remove" && later(id))),
+        problems: rules.problems,
+        warnings: [...rules.warnings, ...early.map((id) => `${id} is already in the code, but it belongs to ${of.get(id).join(", ")}`)],
+    }
 }
 
 const signatureLine = (symbol, depth) => `${"  ".repeat(depth)}- ${symbol.kind} \`${symbol.signature ?? symbol.name}\`${symbol.status && symbol.status !== "new" ? ` (${symbol.status})` : ""}${symbol.doc ? ` - ${symbol.doc}` : ""}`
@@ -231,21 +288,30 @@ function symbolLines(symbols, depth = 1) {
 /**
  * One brief body per build area, from the blueprint after the user's removals: the files with
  * their symbols, and the items they build. The crew's brief format (crew-brief.md) wraps it.
+ * With a phase of the slice plan, only that phase's pieces.
  */
-export function planBriefs({ root, dir, slug }) {
+export function planBriefs({ root, dir, slug, phase, slices }) {
     const plan = readPlan({ root, dir, slug })
     const review = getReview({ root, dir, slug })
     const nodes = buildGraph(plan)
     const { removed } = fall(nodes, removedByReview(review))
     const profile = readProfile({ root, dir })
-    return planAreas(plan, review).map(({ name, files }) => {
-        const built = [...new Set(files.flatMap((file) => [...(file.implements ?? []), ...fileSymbols(file).flatMap(({ symbol }) => symbol.for ?? [])]))].filter((id) => !removed.has(id))
-        const lines = [`Area: ${name}`, `Blueprint: ${slug}.plan.json (${plan.title})`, "", "Items (new unless marked):"]
+    const cut = phase ? soundPhases({ root, dir, slug, slices }) : null
+    if (cut) phaseScope(cut.phases, phase)
+    const now = (id) => !cut || Boolean(cut.of.get(id)?.includes(phase))
+    const areas = planAreas(plan, review).map(({ name, files }) => ({ name, files: files.filter((file) => now(`file:${file.path}`)) })).filter(({ files }) => files.length)
+    return areas.map(({ name, files }) => {
+        const own = files.flatMap((file) => [...(file.implements ?? []), ...fileSymbols(file).filter((entry) => now(entry.id)).flatMap(({ symbol }) => symbol.for ?? [])])
+        // A table built earlier comes back in the phase that adds columns to it.
+        const columns = cut && name === "data" ? [...nodes.values()].filter((node) => ["column", "state"].includes(node.type) && node.status !== "same" && now(node.id) && !now(`table:${node.item.table}`)).map((node) => node.id) : []
+        const built = [...new Set([...own.filter((id) => now(id) || nodes.get(id)?.status === "same"), ...columns])].filter((id) => !removed.has(id))
+        const lines = [`Area: ${name}`, `Blueprint: ${slug}.plan.json (${plan.title})`, ...(cut ? phaseLines(cut.phases.find((item) => item.id === phase), name, areas.map((area) => area.name)) : []), "", "Items (new unless marked):"]
         for (const id of built) {
             const node = nodes.get(id)
             if (!node) continue
             const item = node.item
-            const detail = node.type === "table" ? ` - ${(item.columns ?? []).filter((column) => !removed.has(`column:${item.id}.${column.name}`)).map((column) => `${column.name} ${column.type ?? ""}`.trim()).join(", ")}`
+            const detail = node.type === "table" ? ` - ${(item.columns ?? []).filter((column) => !removed.has(`column:${item.id}.${column.name}`) && (now(`column:${item.id}.${column.name}`) || nodes.get(`column:${item.id}.${column.name}`).status === "same")).map((column) => `${column.name} ${column.type ?? ""}`.trim()).join(", ")}`
+                : node.type === "column" ? ` - ${item.type ?? ""}`
                 : node.type === "endpoint" ? `${item.permission ? ` - permission ${item.permission}` : ""}${item.scope ? ` - scope ${item.scope}` : ""}${item.auth ? ` - auth ${item.auth}` : ""}${item.body ? ` - body ${item.body}` : ""}${item.returns ? ` - returns ${item.returns}` : ""}`
                     : node.type === "state" ? ` - ${(item.values ?? []).join(" | ")}; ${(item.transitions ?? []).map((transition) => `${transition.from} -> ${transition.to}${transition.by ? ` by ${transition.by}` : ""}`).join(", ")}`
                     : node.type === "sequence" ? ` - ${item.format ?? ""}${item.table ? ` in ${item.table}` : ""}${item.scope ? ` per ${item.scope}` : ""}${item.reset ? `, reset ${item.reset}` : ""}`
@@ -255,8 +321,12 @@ export function planBriefs({ root, dir, slug }) {
         }
         lines.push("", "Files:")
         for (const file of files) {
-            lines.push(`- ${file.action} \`${file.path}\`${file.note ? ` - ${file.note}` : ""}`)
-            const keep = (symbols, parent) => (symbols ?? []).filter((symbol) => !removed.has(parent ? `symbol:${parent}.${symbol.name}` : `symbol:${symbol.name}`)).map((symbol) => ({ ...symbol, members: keep(symbol.members, symbol.name) }))
+            // A file created in an earlier phase is changed in this one.
+            const action = cut && file.action === "create" && cut.of.get(`file:${file.path}`)[0] !== phase ? "change" : file.action
+            lines.push(`- ${action} \`${file.path}\`${file.note ? ` - ${file.note}` : ""}`)
+            // A parent stays when only some of its members are of this phase.
+            const shown = (symbol, id) => now(id) || (symbol.members ?? []).some((member) => shown(member, `symbol:${symbol.name}.${member.name}`))
+            const keep = (symbols, parent) => (symbols ?? []).filter((symbol) => !removed.has(parent ? `symbol:${parent}.${symbol.name}` : `symbol:${symbol.name}`) && shown(symbol, parent ? `symbol:${parent}.${symbol.name}` : `symbol:${symbol.name}`)).map((symbol) => ({ ...symbol, members: keep(symbol.members, symbol.name) }))
             lines.push(...symbolLines(keep(file.symbols, null)))
         }
         const changes = Object.entries(review).filter(([id, value]) => value.action === "change" && files.some((file) => id === `file:${file.path}` || fileSymbols(file).some((entry) => entry.id === id)))
@@ -283,4 +353,5 @@ export function setPlanStatus({ root, dir, slug, status }) {
     planEntry(registry, slug).status = status
     writeJson(p.registry, registry)
     buildIndex({ root, dir })
+    return status === "aprovada" ? recordReview({ root, dir, slug }) : []
 }

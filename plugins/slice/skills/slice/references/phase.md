@@ -52,6 +52,10 @@ The file given to `slice.mjs set <slug> --file <plan.json>`. Keys not given keep
   phase touches. Each task: `task`, `status` (`todo`, `doing`, `review`, `done`); db tasks also
   `kind` (`expand`, `migrate`, `contract`), `target` (`table.column`) and `migration` (number).
 - **phase**: `id` (`F<n>`), `title`, `goal` (what is seen or done after it), `doneWhen`, `verify`,
-  `dependsOn`, `risk`, `rollback`, `flag`, `due` (`YYYY-MM-DD`), `status`, `platform` (with
+  `dependsOn`, `items`, `risk`, `rollback`, `flag`, `due` (`YYYY-MM-DD`), `status`, `platform` (with
   `mode: "platforms"` and a `platforms` list), `onlyLayerBecause`.
+- **items** (plans made with `--from-plan`): the blueprint ids the phase builds, such as
+  `["feature:cupoes", "table:coupons", "endpoint:POST /api/orders/:id/coupon"]`. List the biggest
+  piece that fits; its columns, migrations, symbols and files follow. Each id in one phase only;
+  a removed piece goes in its contract phase. `atelier.mjs plan phases <blueprint>` checks them.
 - **ideas** go to the Trello list Ideias, **deadlines** to Deadlines.

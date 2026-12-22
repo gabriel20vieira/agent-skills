@@ -30,7 +30,9 @@ to a page later is fine; say so in one line.
 4. **Ask one question** with the alternatives as clickable choices (the question tool, the
    recommended first). Several independent small decisions: one question each, up to four.
 5. **Say the choice back** in one line and build it (or record it in the brief when it belongs to
-   a larger change). Nothing is written to `mocks.json`.
+   a larger change). Nothing is written to `mocks.json`. Only a choice
+   that binds later screens ("cancelled is always the outline badge") goes to the register
+   (`atelier.mjs decide`).
 
 Without a drawing tool: a short ASCII sketch or a Markdown table per alternative
 (label, text, colour token, position), then the same question.

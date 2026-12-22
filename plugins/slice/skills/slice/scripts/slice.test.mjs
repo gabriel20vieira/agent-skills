@@ -206,6 +206,18 @@ test("cli: usage and mode", () => {
     assert.throws(() => main(["mode", "x"], root), /phases or platforms/)
 })
 
+test("phases of a blueprint name its pieces", () => {
+    const root = project()
+    mkdirSync(join(root, "docs", "mocks"), { recursive: true })
+    writeFileSync(join(root, "docs", "mocks", "vendas.plan.json"), JSON.stringify({ title: "Vendas", summary: "Anular no dia" }))
+    const { plan } = newPlan({ root, slug: "vendas", title: "Vendas", fromPlanSlug: "vendas" })
+    assert.equal(plan.goal, "Anular no dia")
+    const { warnings } = setPlan({ root, slug: "vendas", input: { phases: [{ ...PHASES[0], items: ["column:vendas.anulada_por"] }, PHASES[1]] } })
+    assert.ok(!warnings.some((line) => line.startsWith("F1 names no piece")))
+    assert.ok(warnings.some((line) => line.startsWith("F2 names no piece")))
+    assert.throws(() => setPlan({ root, slug: "vendas", input: { phases: [{ ...PHASES[0], items: "vendas" }] } }), /items is a list/)
+})
+
 test("a project from before the rename keeps docs/fases/ and docs/lapidar/", () => {
     const root = project()
     planned(root)

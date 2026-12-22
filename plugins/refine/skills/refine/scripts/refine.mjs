@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { renderPage } from "./page.mjs"
+import { checkRegister, readRegister, recall, recallText, recordDecision, registerPaths, writeRegisterMd } from "./register.mjs"
 import { startServer } from "./serve.mjs"
 
 export const PIECE_STATES = ["same", "change", "new", "remove"]
@@ -33,9 +34,6 @@ function writeJson(path, value) {
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, JSON.stringify(value, null, 4) + "\n")
 }
-/** Lowercase, no accents: "Permissões" and "permissoes" match. */
-const fold = (text) => String(text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-
 /** docs/refine/, or docs/lapidar/ in a project that only has that one (the plugin's old name). */
 function sessionsDir(root) {
     const current = join(root, "docs", "refine")
@@ -45,8 +43,6 @@ function sessionsDir(root) {
 
 export const paths = (root) => ({
     sessions: sessionsDir(root),
-    register: join(root, "docs", "decisions", "register.json"),
-    registerMd: join(root, "docs", "decisions", "register.md"),
 })
 
 // ---- sessions -------------------------------------------------------------------------------
@@ -110,15 +106,7 @@ export function addRound({ root, slug, round, date = today() }) {
     return next
 }
 
-// ---- register -------------------------------------------------------------------------------
-
-export const readRegister = (root) => readJson(paths(root).register, { decisions: [] })
-
-function nextDecisionId(register, date) {
-    const prefix = `D-${date}-`
-    const used = register.decisions.filter((item) => item.id.startsWith(prefix)).map((item) => Number(item.id.slice(prefix.length)))
-    return `${prefix}${String(Math.max(0, ...used) + 1).padStart(2, "0")}`
-}
+// ---- answers (each one a decision of the register, register.mjs) -----------------------------
 
 /** Records the answer to a question and turns it into a decision of the register. */
 export function answerQuestion({ root, slug, id, option, text, note = "", statement, supersedes = [], via, date = today() }) {
@@ -129,116 +117,22 @@ export function answerQuestion({ root, slug, id, option, text, note = "", statem
     const chosen = option ? (question.options ?? []).find((item) => item.id === option) : null
     if (option && !chosen) throw new Error(`${id} has no option "${option}" (${(question.options ?? []).map((item) => item.id).join(", ")})`)
     if (!option && !text) throw new Error("answer needs --option or --text")
-    const register = readRegister(root)
-    const replaced = [...new Set([...(chosen?.supersedes ?? []), ...supersedes])]
-    for (const old of replaced) {
-        const entry = register.decisions.find((item) => item.id === old)
-        if (!entry) throw new Error(`--supersedes ${old}: no such decision in the register`)
-    }
     // Answering again replaces the earlier answer's decision.
-    const previous = question.answer?.decision ? register.decisions.find((item) => item.id === question.answer.decision) : null
-    const decisionId = nextDecisionId(register, date)
-    const decision = {
-        id: decisionId,
+    const decision = recordDecision({
+        root,
         date,
         topic: question.topic ?? [],
         statement: statement ?? chosen?.statement ?? chosen?.label ?? text,
         why: note || chosen?.why || "",
         source: `${sessionRel(root, slug)}#${id}`,
-        status: "active",
-        ...(replaced.length || previous ? { supersedes: [...replaced, ...(previous ? [previous.id] : [])] } : {}),
-    }
-    for (const old of decision.supersedes ?? []) {
-        const entry = register.decisions.find((item) => item.id === old)
-        entry.status = "superseded"
-        entry.supersededBy = decisionId
-    }
-    register.decisions.push(decision)
-    writeJson(paths(root).register, register)
-    writeRegisterMd(root, register)
-    question.answer = { ...(option ? { option } : { text }), ...(note ? { note } : {}), date, decision: decisionId, ...(via ? { via, seen: false } : {}) }
+        supersedes: [...(chosen?.supersedes ?? []), ...supersedes, ...(question.answer?.decision ? [question.answer.decision] : [])],
+    })
+    question.answer = { ...(option ? { option } : { text }), ...(note ? { note } : {}), date, decision: decision.id, ...(via ? { via, seen: false } : {}) }
     saveSession(root, session)
     return decision
 }
 
-/** Decisions about these words (topic or statement), active first, then the superseded ones. */
-export function recall({ root, words }) {
-    const terms = words.map(fold).filter(Boolean)
-    const hit = (item) => terms.every((term) => [...(item.topic ?? []), item.statement, item.why].some((field) => fold(field).includes(term)))
-    const found = readRegister(root).decisions.filter(hit)
-    return { active: found.filter((item) => item.status === "active"), superseded: found.filter((item) => item.status !== "active") }
-}
-
-export function recallText(result) {
-    const line = (item) => `- ${item.id} (${item.date}${item.topic?.length ? `, ${item.topic.join(", ")}` : ""}): ${item.statement}${item.why ? ` — porque ${item.why}` : ""}${item.supersededBy ? ` [substituída por ${item.supersededBy}]` : ""}\n  fonte: ${item.source}`
-    if (!result.active.length && !result.superseded.length) return "(sem decisões sobre isto)"
-    return [
-        ...(result.active.length ? ["Ativas:", ...result.active.map(line)] : []),
-        ...(result.superseded.length ? ["Substituídas:", ...result.superseded.map(line)] : []),
-    ].join("\n")
-}
-
-/** docs/decisions/register.md: active decisions by topic, then the superseded ones. */
-export function registerMd(register) {
-    const cell = (text) => String(text ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ")
-    const active = register.decisions.filter((item) => item.status === "active")
-    const old = register.decisions.filter((item) => item.status !== "active")
-    const byTopic = new Map()
-    for (const item of active) {
-        const topic = item.topic?.[0] ?? "geral"
-        if (!byTopic.has(topic)) byTopic.set(topic, [])
-        byTopic.get(topic).push(item)
-    }
-    const lines = [
-        "# Registo de decisões",
-        "",
-        "> Decisões tomadas nas sessões de refine deste projeto: as ativas por tema e as que foram substituídas. Gerado por `refine.mjs register` a partir de `register.json`; não editar à mão.",
-        "",
-        `Updated: ${register.decisions.map((item) => item.date).sort().at(-1) ?? today()}`,
-        "",
-    ]
-    for (const [topic, items] of [...byTopic.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-        lines.push(`## ${topic}`, "", "| Id | Data | Decisão | Porquê | Fonte |", "|---|---|---|---|---|")
-        for (const item of items) lines.push(`| ${item.id} | ${item.date} | ${cell(item.statement)} | ${cell(item.why)} | ${cell(item.source)} |`)
-        lines.push("")
-    }
-    if (old.length) {
-        lines.push("## Substituídas", "", "| Id | Data | Decisão | Substituída por |", "|---|---|---|---|")
-        for (const item of old) lines.push(`| ${item.id} | ${item.date} | ${cell(item.statement)} | ${item.supersededBy ?? ""} |`)
-        lines.push("")
-    }
-    if (!active.length && !old.length) lines.push("Ainda não há decisões.", "")
-    return lines.join("\n")
-}
-
-export function writeRegisterMd(root, register = readRegister(root)) {
-    mkdirSync(dirname(paths(root).registerMd), { recursive: true })
-    writeFileSync(paths(root).registerMd, registerMd(register))
-}
-
 // ---- check, status, close, list -------------------------------------------------------------
-
-export function checkRegister(register) {
-    const problems = []
-    const ids = new Set()
-    for (const item of register.decisions ?? []) {
-        if (ids.has(item.id)) problems.push(`duplicate decision ${item.id}`)
-        ids.add(item.id)
-        if (!item.statement) problems.push(`${item.id} has no statement`)
-        if (!["active", "superseded"].includes(item.status)) problems.push(`${item.id}: invalid status "${item.status}"`)
-    }
-    const byId = new Map()
-    for (const item of register.decisions ?? []) if (!byId.has(item.id)) byId.set(item.id, item)
-    for (const item of register.decisions ?? []) {
-        for (const old of item.supersedes ?? []) {
-            const entry = byId.get(old)
-            if (!entry) problems.push(`${item.id} supersedes ${old}, which is not in the register`)
-            else if (entry.status === "active") problems.push(`${old} is superseded by ${item.id} but still active`)
-        }
-        if (item.status === "superseded" && !byId.has(item.supersededBy)) problems.push(`${item.id} is superseded by ${item.supersededBy ?? "nothing"}, which is not in the register`)
-    }
-    return { problems }
-}
 
 export function checkSession(session, register = { decisions: [] }) {
     const problems = []
@@ -470,7 +364,7 @@ export function main(argv, root = process.cwd()) {
             break
         case "register":
             writeRegisterMd(root)
-            print(`Wrote ${paths(root).registerMd}`)
+            print(`Wrote ${registerPaths(root).md}`)
             break
         case "check": {
             const register = readRegister(root)

@@ -165,6 +165,8 @@ Research-only sessions (no branch) are deleted too, once their result reached th
 
 - Mocks and blueprints now implemented (a `mocks.json` from atelier): set them to `implementada`
   with atelier's `status` and `plan status` commands.
+- Phases built by the merged forks (a plan in `docs/slices/`): move them to `done` with the slice
+  skill's `move`, once their PR is merged.
 - `wrap_up` with the state: what came in, the suite, the PR link, what is left to verify or
   decide.
 - A short answer to the user with the PR link and what needs their action (merging the PR,

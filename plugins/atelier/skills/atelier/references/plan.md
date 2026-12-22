@@ -150,6 +150,9 @@ are saved in `mocks.json` (`plans[].review`) while the page is served by `atelie
 2. `node "$ATELIER" plan resolve <slug>` takes what was removed out of the model and lists the
    changes still to make. Edit the model for each change (and for each "adjust"), clear those
    decisions (`--action none`), run `plan check`, and reload the page.
+   It also writes the user's removals and changes to the project's decision register
+   (`docs/decisions/register.json`), except those on code symbols, files and migrations; say
+   which ids it recorded. Deciding the same piece differently later supersedes the first.
 3. Repeat until the user approves. Then `plan status <slug> --status aprovada`, and when there
    is a mock, its choice must agree with the features still standing (`choice <slug>`).
 
@@ -173,9 +176,23 @@ as `/api/auth/**`); a rule with only `text` goes into the briefs and is checked 
 - `node "$ATELIER" plan briefs <slug>` prints one brief body per area: what it builds, its files
   with every symbol, signature and step, and the user's notes. With more than one area, run the
   crew (`references/crew.md`) with these as the briefs' task; with one, build it here.
+- **Phase by phase**, when the blueprint is more than one PR (the slice plugin's plan,
+  `docs/slices/`, made with `slice.mjs new <slug> --from-plan <slug>`). Each phase lists the
+  blueprint ids it builds in `items`; what hangs from them follows (a feature's pieces, a table's
+  columns, the migrations, symbols and files that build them).
+  1. `node "$ATELIER" plan phases <slug>` shows each phase's pieces and refuses a cut that leaves
+     a piece out, builds one before what it needs, or shares a migration between phases.
+  2. `plan briefs <slug> --phase F2` gives the briefs of that phase only, with its goal, "done
+     when" and tasks. A file written in two phases is created in the first, changed in the next.
+  3. Build it (crew or this session), then `plan verify <slug> --phase F2`: only what that phase
+     and the ones before it build is expected; pieces of later phases already there are a warning.
+  4. Move the phase in the slice plan (`slice.mjs move`): its tasks to `done`, the phase to
+     `review`, and to `done` once its PR is merged. Then the next phase.
+
+  `--slices <slug>` names the plan when several come from the same blueprint.
 - During the build the blueprint is the specification. If something has to change, change the
   blueprint first (and tell the user), then the code.
 - `node "$ATELIER" plan verify <slug>` after the merge: what the blueprint expects and is missing,
   what should be gone and is still there, and the rules against the code. With no adapter, the checker verifies by reading
-  (mode `verify`, with the blueprint as the source). Fix until it passes, then
-  `plan status <slug> --status implementada` (and the mock's `status`).
+  (mode `verify`, with the blueprint as the source). Fix until it passes, then,
+  after the last phase when built in phases, `plan status <slug> --status implementada` (and the mock's `status`).

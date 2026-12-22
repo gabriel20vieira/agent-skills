@@ -4,7 +4,8 @@ import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, test } from "node:test"
-import { addRound, answerQuestion, checkRegister, checkSession, closeSession, listSessions, main, newSession, readRegister, readSession, recall, registerMd } from "./refine.mjs"
+import { addRound, answerQuestion, checkSession, closeSession, listSessions, main, newSession, readSession } from "./refine.mjs"
+import { checkRegister, readRegister, recall, recordFromSource, registerMd } from "./register.mjs"
 
 const tmp = mkdtempSync(join(tmpdir(), "refine-"))
 after(() => rmSync(tmp, { recursive: true, force: true }))
@@ -174,4 +175,15 @@ test("a project from before the rename keeps its sessions in docs/lapidar/", () 
     assert.equal(answerQuestion({ root, slug: "old", id: "P1.1", option: "a" }).source, "docs/lapidar/2026-12-16-old.json#P1.1")
     assert.ok(existsSync(join(root, "docs", "lapidar", "2026-12-16-old.json")))
     assert.ok(!existsSync(join(root, "docs", "refine")), "nothing new is written to docs/refine/ while only docs/lapidar/ exists")
+})
+
+test("a source that decides again: the same says nothing, a different one supersedes", () => {
+    const root = project()
+    const source = "docs/mocks/checkout.plan.json#feature:envio"
+    const first = recordFromSource({ root, topic: ["checkout"], statement: "Fica de fora: Envio", source })
+    assert.equal(recordFromSource({ root, topic: ["checkout"], statement: "Fica de fora: Envio", source }), null)
+    const second = recordFromSource({ root, topic: ["checkout"], statement: "Envio entra", source })
+    assert.deepEqual(second.supersedes, [first.id])
+    assert.equal(recall({ root, words: ["envio"] }).active.length, 1)
+    assert.deepEqual(checkRegister(readRegister(root)).problems, [])
 })

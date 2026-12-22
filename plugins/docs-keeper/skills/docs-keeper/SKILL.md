@@ -47,7 +47,9 @@ the project: keep them as they are and do not move their files.
 - **A business rule** added or changed (a validation, a limit, a state transition, a
   calculation) goes in `docs/domain/`, in the topic that covers it.
 - **A real decision** (an approach chosen over another, a library adopted, a rule accepted)
-  gets its own file in `docs/decisions/`.
+  gets its own file in `docs/decisions/`. When that folder has a `register.json` (kept by the
+  refine and atelier plugins), look there first for what was already decided, and never edit it
+  or its `register.md` by hand.
 - **When a change is done** (a task, a PR), record it: `node "$DOCS" change <slug> [title]`
   creates `docs/changes/<today>-<slug>.md`; fill in what changed, why and which docs you
   updated. One file per change; a fix to the same change the same day edits that file.

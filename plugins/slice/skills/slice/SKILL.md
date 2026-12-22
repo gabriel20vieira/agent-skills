@@ -33,7 +33,8 @@ SLICE="${CLAUDE_PLUGIN_ROOT}/skills/slice/scripts/slice.mjs"   # Claude Code plu
    - a closed refine session (refine plugin): `new <slug> --title "..." --from-refine <slug>` takes
      its goal, decisions, pieces and the ideas left aside;
    - an atelier blueprint: `--from-plan <slug>` links `docs/mocks/<slug>.plan.json`; read its
-     tables, endpoints, services, screens and symbols marked new, changed or removed;
+     tables, endpoints, services, screens and symbols marked new, changed or removed, and give
+     each phase the ids it builds (`items`, `references/phase.md`);
    - the user's words: `new <slug> --title "..." --goal "..."`.
 3. Read what exists (code, `docs/`) and, when present, the atelier's profile
    (`docs/mocks/project.json`): migration pattern and folder, permissions, tenant scope,
@@ -54,6 +55,9 @@ Write the phases (`references/phase.md`: format and a full example) following
 
 Save with `node "$SLICE" set <slug> --file <plan.json>` (a file in the scratchpad): it refuses a
 plan that breaks the rules. `node "$SLICE" check <slug>` lists problems and warnings.
+
+From a blueprint, `atelier.mjs plan phases <blueprint>` then checks the cut against it: every
+piece in a phase, nothing built before what it needs. Fix the phases until it passes.
 
 ## 3. Show and agree
 
@@ -93,6 +97,10 @@ Without a Trello connector in the session, say so and keep the plan in the proje
 - `node "$SLICE" next <slug>`: the phases ready to start (dependencies done).
 - `node "$SLICE" move <slug> <F2> doing|review|done [--task <layer>:<n>]`; `done` is refused
   while a task is open, and a phase cannot start before its dependencies.
+- With a blueprint and the atelier installed, build the phase from it: `atelier.mjs plan briefs
+  <blueprint> --phase F2`, then `plan verify <blueprint> --phase F2` (the atelier
+  skill's blueprint phase has the steps). The phase goes to `review` when that passes and to `done`
+  when its PR is merged.
 - When the board is linked, offer the sync after each move (showing the change first).
 - Each phase ends with its `verify` run and the project's checks green.
 

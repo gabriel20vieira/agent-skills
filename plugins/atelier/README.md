@@ -36,6 +36,15 @@ State machines of a column are drawn as state diagrams, numbering formats are li
 components named like the project's (`AppTable`) point the `ui` brief at the project's file, and
 `theme export` writes the project's own token names (`theme.map`).
 
+## With refine and slice
+
+- What you decide on a mock or a blueprint goes to the project's decision register
+  (`docs/decisions/register.json`), the one `refine` uses, so a later request that goes against it
+  is caught (`atelier.mjs recall`, `decide`).
+- A blueprint cut by `slice` is built one phase at a time: `plan phases` checks that every piece
+  has a phase and nothing is built before what it needs, `plan briefs --phase F2` and
+  `plan verify --phase F2` work on that phase only.
+
 ## Mocks and themes
 
 - **One HTML file per mock, no build.** Vue 3, Tailwind v4 and Lucide icons by CDN, with
