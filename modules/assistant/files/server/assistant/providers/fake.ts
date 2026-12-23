@@ -1,4 +1,7 @@
-import type { ChatChunk, ChatMessage, ChatProvider, ToolSpec } from "../provider"
+import type { ChatChunk, ChatMessage, ChatProvider, OnUsage, ToolSpec } from "../provider"
+
+/** Every simulated call uses the same tokens, so tests can predict the cost. */
+const USAGE = [{ model: "fake", inputTokens: 4000, outputTokens: 400 }]
 
 /**
  * A scripted model for tests and demos (setting assistant.provider = "fake"). Never use it
@@ -11,7 +14,8 @@ import type { ChatChunk, ChatMessage, ChatProvider, ToolSpec } from "../provider
  */
 export function createFakeProvider(): ChatProvider {
     return {
-        async* chat({ messages, tools }: { messages: ChatMessage[], tools: ToolSpec[], signal: AbortSignal }): AsyncIterable<ChatChunk> {
+        async* chat({ messages, tools, onUsage }: { messages: ChatMessage[], tools: ToolSpec[], signal: AbortSignal, onUsage: OnUsage }): AsyncIterable<ChatChunk> {
+            onUsage(USAGE)
             yield { type: "thinking", text: "Reading the request. " }
             yield { type: "thinking", text: "Deciding what to do." }
             const last = messages.at(-1)
@@ -45,7 +49,8 @@ export function createFakeProvider(): ChatProvider {
             yield { type: "text", text: `${text} (tools: ${[...offered].sort().join(", ") || "none"})` }
         },
 
-        async complete({ messages }) {
+        async complete({ messages, onUsage }) {
+            onUsage(USAGE)
             const text = messages.findLast(message => message.role === "user")?.content ?? ""
             return `Title: ${text.split(/\s+/).slice(-3).join(" ")}`
         },

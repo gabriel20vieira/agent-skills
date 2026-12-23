@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk"
+import type { ModelUsage } from "../pricing"
 import type { ChatMessage, ToolSpec } from "../provider"
 
 type Block = Anthropic.Beta.BetaContentBlockParam
@@ -88,4 +89,22 @@ export function toAnthropicTools(tools: ToolSpec[]): Anthropic.Beta.BetaTool[] {
         // Streams large inputs as generated; the loop validates every input with zod.
         eager_input_streaming: true,
     }))
+}
+
+type TokenCounts = Pick<Anthropic.Beta.BetaUsage, "input_tokens" | "output_tokens" | "cache_read_input_tokens" | "cache_creation_input_tokens">
+
+/**
+ * The tokens of one call, per model that ran. After a server-side fallback the top-level counts
+ * describe only the attempt that answered; `iterations` has every attempt, each at its own price.
+ */
+export function toUsages(model: string, usage: TokenCounts & { iterations?: Anthropic.Beta.BetaUsage["iterations"] }): ModelUsage[] {
+    const count = (id: string, tokens: TokenCounts): ModelUsage => ({
+        model: id,
+        inputTokens: tokens.input_tokens,
+        outputTokens: tokens.output_tokens,
+        cacheReadTokens: tokens.cache_read_input_tokens ?? 0,
+        cacheWriteTokens: tokens.cache_creation_input_tokens ?? 0,
+    })
+    if (!usage.iterations?.length) return [count(model, usage)]
+    return usage.iterations.map(attempt => count("model" in attempt && attempt.model ? attempt.model : model, attempt))
 }

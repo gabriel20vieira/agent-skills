@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk"
-import type { ChatChunk, ChatMessage, ChatProvider, ToolCall, ToolSpec } from "../provider"
-import { toAnthropic, toAnthropicTools } from "./anthropicMessages"
+import type { ChatChunk, ChatMessage, ChatProvider, OnUsage, ToolCall, ToolSpec } from "../provider"
+import { toAnthropic, toAnthropicTools, toUsages } from "./anthropicMessages"
 
 // Server-side refusal fallback: on a policy decline the API retries on the model's default
 // fallback inside the same call. Models without fallback support run alone.
@@ -9,6 +9,15 @@ const MAX_TOKENS = 16_000
 
 // Models that rejected adaptive thinking (older ones): asked without it from then on.
 const noAdaptive = new Set<string>()
+
+/** Low on purpose: a stopped reply is counted a little high rather than low. */
+const CHARS_PER_TOKEN = 3
+
+function deltaLength(delta: Anthropic.Beta.BetaRawContentBlockDelta): number {
+    if (delta.type === "text_delta") return delta.text.length
+    if (delta.type === "thinking_delta") return delta.thinking.length
+    return delta.type === "input_json_delta" ? delta.partial_json.length : 0
+}
 
 function toFailure(error: unknown) {
     if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
@@ -38,7 +47,7 @@ export function createAnthropicProvider(options: { apiKey: string, model: string
     }
 
     return {
-        async* chat({ messages, tools, signal }: { messages: ChatMessage[], tools: ToolSpec[], signal: AbortSignal }): AsyncIterable<ChatChunk> {
+        async* chat({ messages, tools, signal, onUsage }: { messages: ChatMessage[], tools: ToolSpec[], signal: AbortSignal, onUsage: OnUsage }): AsyncIterable<ChatChunk> {
             const { system, messages: params } = toAnthropic(messages)
             const open = (thinking: boolean) => client().beta.messages.stream({
                 model: options.model,
@@ -53,12 +62,18 @@ export function createAnthropicProvider(options: { apiKey: string, model: string
 
             let thinking = !noAdaptive.has(options.model)
             let stream = open(thinking)
-            let final: Anthropic.Beta.BetaMessage
+            let final: Anthropic.Beta.BetaMessage | undefined
+            // For a call that is stopped halfway: the prompt is known from the start, the
+            // reply so far is estimated from its length.
+            let started: Anthropic.Beta.BetaMessage | undefined
+            let streamedChars = 0
             try {
                 for (;;) {
                     try {
                         for await (const event of stream) {
+                            if (event.type === "message_start") started = event.message
                             if (event.type !== "content_block_delta") continue
+                            streamedChars += deltaLength(event.delta)
                             if (event.delta.type === "thinking_delta") yield { type: "thinking", text: event.delta.thinking }
                             else if (event.delta.type === "text_delta") yield { type: "text", text: event.delta.text }
                         }
@@ -77,6 +92,10 @@ export function createAnthropicProvider(options: { apiKey: string, model: string
             catch (error) {
                 throw toFailure(error)
             }
+            finally {
+                if (final) onUsage(toUsages(final.model, final.usage))
+                else if (started) onUsage(toUsages(started.model, { ...started.usage, output_tokens: Math.ceil(streamedChars / CHARS_PER_TOKEN) }))
+            }
             checkStop(final)
 
             const calls: ToolCall[] = final.content
@@ -93,7 +112,7 @@ export function createAnthropicProvider(options: { apiKey: string, model: string
             if (calls.length) yield { type: "tool_calls", calls }
         },
 
-        async complete({ messages, signal }) {
+        async complete({ messages, signal, onUsage }) {
             const { system, messages: params } = toAnthropic(messages)
             try {
                 const message = await client().beta.messages.create({
@@ -105,6 +124,7 @@ export function createAnthropicProvider(options: { apiKey: string, model: string
                     betas: [FALLBACK_BETA],
                     fallbacks: "default",
                 }, { signal })
+                onUsage(toUsages(message.model, message.usage))
                 checkStop(message)
                 return message.content.filter(block => block.type === "text").map(block => (block as Anthropic.Beta.BetaTextBlock).text).join("")
             }

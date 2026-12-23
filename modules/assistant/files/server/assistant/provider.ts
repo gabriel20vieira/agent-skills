@@ -1,3 +1,4 @@
+import type { ModelUsage } from "./pricing"
 import { createAnthropicProvider } from "./providers/anthropic"
 import { createFakeProvider } from "./providers/fake"
 import { createOllamaProvider } from "./providers/ollama"
@@ -33,12 +34,18 @@ export type ChatChunk
         | { type: "tool_calls", calls: ToolCall[] }
         | { type: "raw", raw: unknown }
 
+/**
+ * Called once per model call with what it used, also when the call fails or is stopped halfway:
+ * the provider charges for that too. This is what the monthly limit counts.
+ */
+export type OnUsage = (usages: ModelUsage[]) => void
+
 /** One model backend. Add providers (OpenAI-compatible, ...) behind this. */
 export interface ChatProvider {
     /** Streams one model call: reasoning, text, tool calls, and (optionally) the raw turn. */
-    chat(input: { messages: ChatMessage[], tools: ToolSpec[], signal: AbortSignal }): AsyncIterable<ChatChunk>
+    chat(input: { messages: ChatMessage[], tools: ToolSpec[], signal: AbortSignal, onUsage: OnUsage }): AsyncIterable<ChatChunk>
     /** One short answer without tools (conversation titles). */
-    complete(input: { messages: ChatMessage[], signal: AbortSignal }): Promise<string>
+    complete(input: { messages: ChatMessage[], signal: AbortSignal, onUsage: OnUsage }): Promise<string>
 }
 
 export async function getChatProvider(): Promise<ChatProvider> {

@@ -28,7 +28,9 @@ Installs `modules/tenancy` (file list in its README). Two layers of permission:
    (import `Building2Icon` from `@lucide/vue`).
 5. `app/components/app/AppSidebar.vue`: `<OrgSwitcher />` inside `<SidebarHeader>`, below
    the app name.
-6. Migration: `npm run db:generate -- --name tenancy`, read the SQL, `npm run db:migrate`.
+6. With the assistant module installed, its monthly AI limit becomes one per organisation: step 7
+   of the `web-assistant` skill.
+7. Migration: `npm run db:generate -- --name tenancy`, read the SQL, `npm run db:migrate`.
 
 ## Scope a resource to the organisation
 
