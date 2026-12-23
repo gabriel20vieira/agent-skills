@@ -36,7 +36,7 @@ test("marketplace lists atelier instead of mock-kit and dev-crew", () => {
 test("plugin manifest", () => {
     const manifest = JSON.parse(read(pluginRoot, ".claude-plugin", "plugin.json"))
     assert.equal(manifest.name, "atelier")
-    assert.equal(manifest.version, "0.6.0")
+    assert.equal(manifest.version, "0.6.1")
     assert.ok(manifest.author?.name)
 })
 

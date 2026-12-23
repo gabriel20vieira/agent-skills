@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { BotIcon, FilePenLineIcon, FilePlusIcon, ListChecksIcon, MessagesSquareIcon, PanelRightCloseIcon, PanelRightOpenIcon, PlusIcon, SendIcon, SparklesIcon, SquareIcon, TrashIcon } from "@lucide/vue"
 import { useMediaQuery } from "@vueuse/core"
-import type { AssistantProposal } from "#shared/utils/assistant"
+import type { AssistantProposal, AssistantUsageView } from "#shared/utils/assistant"
 import { groupSegments } from "#shared/utils/assistant"
 import type { ChatEntry } from "~/composables/useAssistantChat"
 
@@ -26,6 +26,10 @@ const enabled = computed(() => settings.value?.["assistant.enabled"] === true)
 const { data: conversations, refresh } = await useAsyncData("assistant:conversations",
     () => enabled.value ? api<{ id: number, title: string }[]>("/api/assistant/conversations") : Promise.resolve([]),
     { default: () => [] })
+// The company's AI use this month, refreshed after every reply.
+const { data: usage, refresh: refreshUsage } = await useAsyncData("assistant:usage",
+    () => enabled.value ? api<AssistantUsageView>("/api/assistant/usage") : Promise.resolve(null))
+const blocked = computed(() => usage.value?.reached === true)
 const chat = useAssistantChat({ onTitle: () => void refresh() })
 
 /** Follows the newest content, unless the user scrolled up to read. */
@@ -52,13 +56,13 @@ watch(draft, () => void nextTick(resize))
 
 async function send(text = draft.value) {
     const message = text.trim()
-    if (!message || message.length > MAX_CHARS) return
+    if (!message || message.length > MAX_CHARS || blocked.value) return
     draft.value = ""
     const isNew = !chat.conversationId.value
     pinned = true
     scrollDown(true)
     await chat.send(message)
-    if (isNew) await refresh()
+    await Promise.all([refreshUsage(), isNew ? refresh() : undefined])
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -262,6 +266,7 @@ function groups(entry: ChatEntry) {
                                     variant="outline"
                                     size="sm"
                                     class="h-auto rounded-full py-1.5 whitespace-normal"
+                                    :disabled="blocked"
                                     @click="send(t(key))"
                                 >
                                     {{ t(key) }}
@@ -341,6 +346,10 @@ function groups(entry: ChatEntry) {
                     </div>
                 </div>
 
+                <AssistantUsageMeter
+                    v-if="usage"
+                    :usage="usage"
+                />
                 <form
                     class="mx-auto flex w-full max-w-3xl items-end gap-2"
                     @submit.prevent="send()"
@@ -375,7 +384,7 @@ function groups(entry: ChatEntry) {
                         v-else
                         type="submit"
                         size="icon"
-                        :disabled="!draft.trim()"
+                        :disabled="!draft.trim() || blocked"
                         :aria-label="t('assistant.send')"
                     >
                         <SendIcon />

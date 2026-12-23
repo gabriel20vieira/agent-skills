@@ -90,6 +90,30 @@
                 "name": "Título",
                 "body": "Texto"
             }
+        },
+        "usage": {
+            "title": "Uso de IA por empresa",
+            "description": "Cada empresa pode gastar até ao seu limite por mês. Ao atingi-lo, o assistente para até ao mês seguinte ou até o limite subir.",
+            "defaultLimit": "Limite mensal por defeito (€)",
+            "defaultLimitHint": "Vale para as empresas sem limite próprio.",
+            "rate": "Câmbio: 1 USD em EUR",
+            "rateHint": "Os fornecedores cobram em dólares. Atualiza de vez em quando; só afeta o uso seguinte.",
+            "total": "Total: {total}",
+            "of": "{used} de {limit}",
+            "previousMonth": "Mês anterior",
+            "nextMonth": "Mês seguinte",
+            "useDefault": "Por defeito",
+            "ownLimit": "Limite próprio de {name} (€)",
+            "ownLimitHint": "Vazio usa o limite por defeito. 0 desliga o assistente dessa empresa.",
+            "noCompany": "Pessoas sem empresa",
+            "wholeApp": "Toda a aplicação",
+            "deletedCompany": "Empresa removida ({id})",
+            "label": "Uso de IA este mês",
+            "month": "Uso de IA este mês: {used} de {limit}",
+            "resets": "Renova a {date}",
+            "warning": "Já foram usados {percent}% do limite deste mês.",
+            "reached": "O limite de IA deste mês foi atingido. O assistente volta a {date}, ou antes se o administrador subir o limite.",
+            "off": "O assistente está desligado para a tua empresa. Fala com o administrador."
         }
     },
     "settings": {
@@ -111,7 +135,9 @@
             "cut_off": "A resposta do modelo ficou cortada. Tenta de novo.",
             "not_configured": "O fornecedor do assistente não está configurado (chave em falta ou inválida).",
             "busy": "O fornecedor do assistente está ocupado. Tenta daqui a pouco.",
-            "proposal_changed": "Esta proposta mudou entretanto."
+            "proposal_changed": "Esta proposta mudou entretanto.",
+            "limit_reached": "O limite de IA deste mês foi atingido.",
+            "company_not_found": "Empresa não encontrada."
         }
     }
 }

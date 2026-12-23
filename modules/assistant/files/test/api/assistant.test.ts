@@ -170,4 +170,45 @@ describe("assistant", () => {
         expect((await editor.delete(`/api/assistant/conversations/${conversationId}`)).status).toBe(200)
         expect((await editor.get(`/api/assistant/conversations/${conversationId}`)).code).toBe("assistant.not_found")
     })
+
+    it("counts what each reply costs, and shows the use and the limit to everyone", async () => {
+        const before = (await reader.get("/api/assistant/usage")).data
+        expect(before).toMatchObject({ limitEur: 20, reached: false, resetsOn: expect.stringMatching(/^\d{4}-\d{2}-01$/) })
+        // A new conversation: one call for the reply, one for the title, 0.024 USD each.
+        await chat(reader, { message: "hello" })
+        const after = (await reader.get("/api/assistant/usage")).data
+        expect(after.usedEur - before.usedEur).toBeCloseTo(2 * 0.024 * 0.92, 5)
+        const overview = (await admin.get("/api/admin/assistant/usage")).data
+        expect(overview).toMatchObject({ hasCompanies: false, defaultLimitEur: 20, companies: [{ id: 0, name: null, ownLimitEur: null }] })
+        expect(overview.totalEur).toBeCloseTo(after.usedEur, 5)
+        expect((await admin.get("/api/admin/assistant/usage?month=2020-01")).data).toMatchObject({ month: "2020-01", totalEur: 0 })
+    })
+
+    it("stops at the limit, also in the middle of a reply, and stores nothing of a refused message", async () => {
+        const id = (await chat(editor, { message: "hello" })).events[0].id
+        const { usedEur } = (await reader.get("/api/assistant/usage")).data
+        // Room for one more call: the tool runs, the second call is refused.
+        await admin.put("/api/admin/settings/assistant.monthlyLimitEur", { value: usedEur + 0.01 })
+        const cut = await chat(editor, { conversationId: id, message: "list notes" })
+        expect(cut.events).toContainEqual({ type: "error", code: "assistant.limit_reached" })
+        const count = (await editor.get(`/api/assistant/conversations/${id}`)).data.messages.length
+        const refused = await chat(editor, { conversationId: id, message: "hello" })
+        expect(refused.status).toBe(429)
+        expect(refused.text).toContain("assistant.limit_reached")
+        expect((await editor.get(`/api/assistant/conversations/${id}`)).data.messages).toHaveLength(count)
+        expect((await reader.get("/api/assistant/usage")).data).toMatchObject({ reached: true, percent: 100 })
+        // Deleting the conversation gives no money back.
+        const spent = (await reader.get("/api/assistant/usage")).data.usedEur
+        await editor.delete(`/api/assistant/conversations/${id}`)
+        expect((await reader.get("/api/assistant/usage")).data.usedEur).toBe(spent)
+        await admin.put("/api/admin/settings/assistant.monthlyLimitEur", { value: 20 })
+        expect((await chat(editor, { message: "hello" })).status).toBe(200)
+    })
+
+    it("lets only the admin see every company and change limits", async () => {
+        expect((await editor.get("/api/admin/assistant/usage")).status).toBe(403)
+        expect((await editor.put("/api/admin/assistant/limits/0", { limitEur: 1000 })).status).toBe(403)
+        expect((await admin.put("/api/admin/assistant/limits/7", { limitEur: 5 })).code).toBe("assistant.company_not_found")
+        expect((await admin.put("/api/admin/assistant/limits/0", { limitEur: -1 })).status).toBe(400)
+    })
 })

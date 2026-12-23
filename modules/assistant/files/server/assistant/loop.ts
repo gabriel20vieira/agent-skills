@@ -4,6 +4,7 @@ import { applyEvent, ASSISTANT_MAX_ITERATIONS, ASSISTANT_TIMEOUT_MS, normalizeCh
 import { appendMessage, createProposal, findProposalByNumber, loadTranscript, proposalNumber, reviseProposal, setSegments, toProposal } from "../services/assistant"
 import type { ToolContext } from "./defineTool"
 import { toolSpec } from "./defineTool"
+import type { ModelUsage } from "./pricing"
 import type { ChatMessage, ChatProvider, ToolCall, ToolSpec } from "./provider"
 import { toolsFor } from "./registry"
 
@@ -39,6 +40,10 @@ export async function runAssistantTurn(input: {
     systemPrompt: string
     signal: AbortSignal
     emit: Emit
+    /** Throws when the company has no money left this month. Runs before every model call. */
+    assertBudget: () => Promise<void>
+    /** Stores what a model call used, before the next one is allowed. */
+    record: (usages: ModelUsage[]) => Promise<void>
 }) {
     const { ctx, provider, conversationId } = input
     const tools = toolsFor(ctx.user)
@@ -61,20 +66,27 @@ export async function runAssistantTurn(input: {
             let text = ""
             let raw: unknown
             const calls: ToolCall[] = []
-            for await (const chunk of provider.chat({ messages: [system, ...history], tools: specs, signal })) {
-                if (chunk.type === "thinking") {
-                    await emit({ type: "thinking", text: chunk.text })
+            const used: ModelUsage[] = []
+            await input.assertBudget()
+            try {
+                for await (const chunk of provider.chat({ messages: [system, ...history], tools: specs, signal, onUsage: usages => used.push(...usages) })) {
+                    if (chunk.type === "thinking") {
+                        await emit({ type: "thinking", text: chunk.text })
+                    }
+                    else if (chunk.type === "text") {
+                        text += chunk.text
+                        await emit({ type: "text", text: chunk.text })
+                    }
+                    else if (chunk.type === "raw") {
+                        raw = chunk.raw
+                    }
+                    else {
+                        calls.push(...chunk.calls)
+                    }
                 }
-                else if (chunk.type === "text") {
-                    text += chunk.text
-                    await emit({ type: "text", text: chunk.text })
-                }
-                else if (chunk.type === "raw") {
-                    raw = chunk.raw
-                }
-                else {
-                    calls.push(...chunk.calls)
-                }
+            }
+            finally {
+                await input.record(used)
             }
             const message: ChatMessage = { role: "assistant", content: text, toolCalls: calls }
             lastAssistantId = await appendMessage(conversationId, message)

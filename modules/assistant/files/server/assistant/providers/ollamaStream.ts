@@ -1,3 +1,4 @@
+import type { ModelUsage } from "../pricing"
 import type { ChatChunk, ChatMessage, ToolCall } from "../provider"
 
 export interface OllamaLine {
@@ -7,6 +8,9 @@ export interface OllamaLine {
         tool_calls?: { function: { name: string, arguments: Record<string, unknown> | string } }[]
     }
     done?: boolean
+    /** Tokens of the prompt and of the reply, on the last line only. */
+    prompt_eval_count?: number
+    eval_count?: number
     error?: string
 }
 
@@ -42,4 +46,10 @@ export function parseOllamaLine(line: string, newId: () => string): ChatChunk[] 
         chunks.push({ type: "tool_calls", calls })
     }
     return chunks
+}
+
+/** What the call used, from its last line. It runs on the project's own machine: no cost. */
+export function ollamaUsage(model: string, line: OllamaLine): ModelUsage | null {
+    if (!line.done) return null
+    return { model, inputTokens: line.prompt_eval_count ?? 0, outputTokens: line.eval_count ?? 0, selfHosted: true }
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
-import type { ChatChunk, ChatMessage, ChatProvider, ToolSpec } from "../provider"
-import { parseOllamaLine, toOllama } from "./ollamaStream"
+import type { ChatChunk, ChatMessage, ChatProvider, OnUsage, ToolSpec } from "../provider"
+import type { OllamaLine } from "./ollamaStream"
+import { ollamaUsage, parseOllamaLine, toOllama } from "./ollamaStream"
 
 // Models that rejected `think: true` (no reasoning support): asked without it from then on.
 const noThink = new Set<string>()
@@ -16,7 +17,7 @@ export function createOllamaProvider(options: { baseUrl: string, model: string }
     })
 
     return {
-        async* chat({ messages, tools, signal }: { messages: ChatMessage[], tools: ToolSpec[], signal: AbortSignal }): AsyncIterable<ChatChunk> {
+        async* chat({ messages, tools, signal, onUsage }: { messages: ChatMessage[], tools: ToolSpec[], signal: AbortSignal, onUsage: OnUsage }): AsyncIterable<ChatChunk> {
             const body = { stream: true, messages: toOllama(messages), tools: tools.map(tool => ({ type: "function", function: tool })) }
             const think = !noThink.has(options.model)
             let response = await post(think ? { ...body, think: true } : body, signal)
@@ -39,6 +40,8 @@ export function createOllamaProvider(options: { baseUrl: string, model: string }
                     if (!line) continue
                     try {
                         yield* parseOllamaLine(line, randomUUID)
+                        const usage = ollamaUsage(options.model, JSON.parse(line) as OllamaLine)
+                        if (usage) onUsage([usage])
                     }
                     catch (error) {
                         throw fail(502, "assistant.provider_error", (error as Error).message)
@@ -47,10 +50,12 @@ export function createOllamaProvider(options: { baseUrl: string, model: string }
             }
         },
 
-        async complete({ messages, signal }) {
+        async complete({ messages, signal, onUsage }) {
             const response = await post({ stream: false, messages: toOllama(messages) }, signal)
             if (!response.ok) throw fail(502, "assistant.provider_error", `Ollama answered ${response.status}`)
-            const data = await response.json() as { message?: { content?: string } }
+            const data = await response.json() as OllamaLine
+            const usage = ollamaUsage(options.model, data)
+            if (usage) onUsage([usage])
             return data.message?.content ?? ""
         },
     }

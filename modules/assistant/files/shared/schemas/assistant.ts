@@ -16,3 +16,10 @@ export const proposalSettleSchema = z.object({
     resultId: z.union([z.number().int().positive(), z.string().max(64)]).optional(),
     error: z.string().max(200).optional(),
 })
+
+export const usageMonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+
+/** null: back to the default limit. 0: the company's assistant is off. */
+export const companyLimitSchema = z.object({
+    limitEur: z.number().min(0).max(100_000).nullable(),
+})

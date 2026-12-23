@@ -227,3 +227,40 @@ export function wordDiff(before: string, after: string): DiffPart[] {
     while (j < b.length) push(b[j++]!, "added")
     return parts
 }
+
+/** The page warns from here on, before the limit stops the assistant. */
+export const USAGE_WARNING_PERCENT = 80
+
+/** This month's use of the user's company, as the assistant page shows it. */
+export interface AssistantUsageView {
+    usedEur: number
+    limitEur: number
+    percent: number
+    reached: boolean
+    /** First day of next month (YYYY-MM-DD). */
+    resetsOn: string
+}
+
+export interface AssistantUsageAdmin {
+    month: string
+    currentMonth: string
+    defaultLimitEur: number
+    /** False: no tenancy module, the app is the only entry (id 0). */
+    hasCompanies: boolean
+    totalEur: number
+    /** Name null: the app or people without a company (id 0), or a company deleted since. */
+    companies: { id: number, name: string | null, usedEur: number, limitEur: number, ownLimitEur: number | null }[]
+}
+
+/** 0 to 100, rounded down so that 100 always means "reached". */
+export function usagePercent(used: number, limit: number): number {
+    return used >= limit ? 100 : Math.floor(used / limit * 100)
+}
+
+/** Adds `delta` months to a YYYY-MM. */
+export function shiftMonth(month: string, delta: number): string {
+    const [year, number] = month.split("-").map(Number)
+    return new Date(Date.UTC(year!, number! - 1 + delta, 1)).toISOString().slice(0, 7)
+}
+
+export const nextMonthStart = (month: string) => `${shiftMonth(month, 1)}-01`

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { AssistantSegment } from "#shared/utils/assistant"
-import { applyEvent, groupSegments, normalizeChart, reviseFields, THINKING_MAX_CHARS, wordDiff } from "#shared/utils/assistant"
+import { applyEvent, groupSegments, nextMonthStart, normalizeChart, reviseFields, shiftMonth, THINKING_MAX_CHARS, usagePercent, wordDiff } from "#shared/utils/assistant"
 
 const proposal = {
     id: 7,
@@ -114,5 +114,20 @@ describe("revised proposals", () => {
             { text: "€ online", change: "same" },
         ])
         expect(wordDiff("same", "same")).toEqual([{ text: "same", change: "same" }])
+    })
+})
+
+describe("monthly use", () => {
+    it("says 100% only when the limit is reached", () => {
+        expect(usagePercent(0, 20)).toBe(0)
+        expect(usagePercent(19.99, 20)).toBe(99)
+        expect(usagePercent(20, 20)).toBe(100)
+        expect(usagePercent(25, 20)).toBe(100)
+        expect(usagePercent(0, 0)).toBe(100)
+    })
+
+    it("moves between months across years", () => {
+        expect(shiftMonth("2027-01", -1)).toBe("2026-12")
+        expect(nextMonthStart("2026-12")).toBe("2027-01-01")
     })
 })

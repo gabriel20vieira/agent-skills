@@ -90,6 +90,30 @@
                 "name": "Title",
                 "body": "Text"
             }
+        },
+        "usage": {
+            "title": "AI use per company",
+            "description": "Each company can spend up to its limit every month. Once reached, the assistant stops until next month or until the limit is raised.",
+            "defaultLimit": "Default monthly limit (€)",
+            "defaultLimitHint": "For companies without a limit of their own.",
+            "rate": "Exchange rate: 1 USD in EUR",
+            "rateHint": "Providers charge in dollars. Update it now and then; it only affects later use.",
+            "total": "Total: {total}",
+            "of": "{used} of {limit}",
+            "previousMonth": "Previous month",
+            "nextMonth": "Next month",
+            "useDefault": "Default",
+            "ownLimit": "Own limit for {name} (€)",
+            "ownLimitHint": "Empty uses the default limit. 0 turns the assistant off for that company.",
+            "noCompany": "People without a company",
+            "wholeApp": "The whole app",
+            "deletedCompany": "Deleted company ({id})",
+            "label": "AI use this month",
+            "month": "AI use this month: {used} of {limit}",
+            "resets": "Resets on {date}",
+            "warning": "{percent}% of this month's limit is already used.",
+            "reached": "This month's AI limit was reached. The assistant is back on {date}, or sooner if the administrator raises the limit.",
+            "off": "The assistant is off for your company. Contact the administrator."
         }
     },
     "settings": {
@@ -111,7 +135,9 @@
             "cut_off": "The model's answer was cut off. Try again.",
             "not_configured": "The assistant's provider is not set up (missing or invalid key).",
             "busy": "The assistant's provider is busy. Try again shortly.",
-            "proposal_changed": "This proposal changed in the meantime."
+            "proposal_changed": "This proposal changed in the meantime.",
+            "limit_reached": "This month's AI limit was reached.",
+            "company_not_found": "Company not found."
         }
     }
 }

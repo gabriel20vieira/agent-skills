@@ -1,4 +1,4 @@
-import { foreignKey, index, int, json, mediumtext, mysqlTable, timestamp, varchar } from "drizzle-orm/mysql-core"
+import { char, double, foreignKey, index, int, json, mediumtext, mysqlTable, timestamp, varchar } from "drizzle-orm/mysql-core"
 import type { AssistantProposal, AssistantSegment, ProposalField, ProposalState } from "#shared/utils/assistant"
 import { users } from "./users"
 
@@ -56,3 +56,33 @@ export const assistantProposals = mysqlTable("assistant_proposals", {
     foreignKey({ name: "assistant_proposals_conversation_fk", columns: [table.conversationId], foreignColumns: [assistantConversations.id] }).onDelete("cascade"),
     foreignKey({ name: "assistant_proposals_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("cascade"),
 ])
+
+/**
+ * What each model call cost, per company and month. No foreign keys: deleting a conversation,
+ * a person or a company must not give the month's money back.
+ */
+export const assistantUsage = mysqlTable("assistant_usage", {
+    id: int("id").autoincrement().primaryKey(),
+    /** 0: the app itself (no tenancy module, or a person without a company). */
+    companyId: int("company_id").notNull(),
+    userId: int("user_id").notNull(),
+    conversationId: int("conversation_id").notNull(),
+    kind: varchar("kind", { length: 16 }).$type<"chat" | "title">().notNull(),
+    /** YYYY-MM in the app's time zone. */
+    month: char("month", { length: 7 }).notNull(),
+    model: varchar("model", { length: 100 }).notNull(),
+    inputTokens: int("input_tokens").notNull(),
+    outputTokens: int("output_tokens").notNull(),
+    /** Millionths of a euro, at the exchange rate of that day. */
+    costMicroEur: int("cost_micro_eur").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+}, table => [
+    index("assistant_usage_company_idx").on(table.companyId, table.month),
+    index("assistant_usage_month_idx").on(table.month),
+])
+
+/** Companies with a limit of their own; the others use the setting assistant.monthlyLimitEur. */
+export const assistantLimits = mysqlTable("assistant_limits", {
+    companyId: int("company_id").primaryKey(),
+    monthlyLimitEur: double("monthly_limit_eur").notNull(),
+})

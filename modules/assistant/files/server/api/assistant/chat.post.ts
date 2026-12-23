@@ -1,8 +1,11 @@
+import { assistantCompanyId } from "../../assistant/company"
 import { runAssistantTurn } from "../../assistant/loop"
+import type { ModelUsage } from "../../assistant/pricing"
 import { getChatProvider } from "../../assistant/provider"
 import { generateTitle } from "../../assistant/title"
 import { toolContext } from "../../assistant/defineTool"
 import { appendMessage, createConversation, getOwnConversation, setTitle } from "../../services/assistant"
+import { assertWithinLimit, recordUsage } from "../../services/assistantUsage"
 import { assistantChatSchema } from "#shared/schemas/assistant"
 import type { AssistantStreamEvent } from "#shared/utils/assistant"
 
@@ -12,6 +15,10 @@ export default defineEventHandler(async (event) => {
     if (!(await getSetting("assistant.enabled"))) throw fail(503, "assistant.disabled")
     assertPermission(user, "assistant", "read")
     const body = await readBodyWith(event, assistantChatSchema)
+
+    // Before anything is stored: a refused message leaves no trace in the conversation.
+    const companyId = await assistantCompanyId(event, user)
+    await assertWithinLimit(companyId)
 
     const isNew = !body.conversationId
     const conversationId = body.conversationId
@@ -31,9 +38,21 @@ export default defineEventHandler(async (event) => {
     void (async () => {
         try {
             await emit({ type: "conversation", id: conversationId })
-            await runAssistantTurn({ ctx: toolContext(event, user), provider, conversationId, systemPrompt, signal: controller.signal, emit })
+            const who = { companyId, userId: user.id, conversationId }
+            await runAssistantTurn({
+                ctx: toolContext(event, user),
+                provider,
+                conversationId,
+                systemPrompt,
+                signal: controller.signal,
+                emit,
+                assertBudget: () => assertWithinLimit(companyId),
+                record: usages => recordUsage({ ...who, kind: "chat" }, usages),
+            })
             if (isNew) {
-                const title = await generateTitle(provider, body.message, controller.signal)
+                const used: ModelUsage[] = []
+                const title = await generateTitle(provider, body.message, controller.signal, usages => used.push(...usages))
+                await recordUsage({ ...who, kind: "title" }, used)
                 if (title) {
                     await setTitle(conversationId, title)
                     await emit({ type: "title", id: conversationId, title })

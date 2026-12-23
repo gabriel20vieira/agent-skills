@@ -33,11 +33,24 @@ A project from the web-foundation template gets it built with the `web-assistant
 - A new message leaves waiting proposals open.
 - Accepting twice (double click, two tabs) writes once. A failure stays on the card with its reason.
 
+## Monthly spending limit
+
+- Each company has a **limit in euros per month, 20 € by default**; the platform's admin can give a
+  company its own, or 0 to turn its assistant off. A company never changes its own limit.
+- **Everyone in the company sees the use and the limit** above the composer ("Uso de IA este mês:
+  3,20 € de 20,00 €"), with the date it resets; a warning from 80%.
+- At the limit the composer is off and says until when. What was already written stays readable and
+  waiting proposals can still be accepted.
+- Every model call is recorded with its real cost, also failed and stopped ones, and the limit is
+  checked before each call. Deleting a conversation gives nothing back.
+- The admin sees all companies, by month, with the total.
+
 ## In each phase
 
 - **Mock**: simulate a conversation with one revised proposal, a second one waiting, a failure and
-  an empty conversation; show the panel open and closed, and the sheet on a phone.
+  an empty conversation, plus the use near and at the limit; show the panel open and closed, and the sheet on a phone.
 - **Blueprint**: the proposals table (conversation, tool, arguments, title, summary, fields,
   request, state, version, previous summary, error) and the flows propose, revise, accept
-  (`pending > claimed > done | failed`) and reject.
-- **Check**: each point of "Behaviour" has a test.
+  (`pending > claimed > done | failed`) and reject; the use table (company, person, month, model,
+  tokens, cost) and the limit per company.
+- **Check**: each point of "Behaviour" and of the spending limit has a test.
