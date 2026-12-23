@@ -1,6 +1,6 @@
 import { toolContext } from "../../../../assistant/defineTool"
 import { ASSISTANT_TOOLS } from "../../../../assistant/registry"
-import { appendMessage, getProposal, transitionProposal } from "../../../../services/assistant"
+import { appendMessage, getProposal, proposalNumber, transitionProposal } from "../../../../services/assistant"
 import { proposalSettleSchema } from "#shared/schemas/assistant"
 
 /**
@@ -19,12 +19,16 @@ export default defineEventHandler(async (event) => {
     const verified = body.ok && tool?.kind === "propose"
         && await tool.verify(toolContext(event, user), row.args, body.resultId)
     const state = verified ? "done" : "failed"
-    await transitionProposal(user.id, id, "claimed", state, body.resultId === undefined ? undefined : String(body.resultId))
+    await transitionProposal(user.id, id, "claimed", state, {
+        ...(body.resultId === undefined ? {} : { resultId: String(body.resultId) }),
+        ...(!verified && body.error ? { error: body.error } : {}),
+    })
+    const number = await proposalNumber(row)
     await appendMessage(row.conversationId, {
         role: "system",
         content: verified
-            ? `Proposal ${id} (${row.summary}) was accepted and saved${body.resultId === undefined ? "" : ` (id ${body.resultId})`}.`
-            : `Proposal ${id} (${row.summary}) failed${body.error ? `: ${body.error}` : ""}.`,
+            ? `Proposal #${number} (${row.summary}) was accepted and saved${body.resultId === undefined ? "" : ` (id ${body.resultId})`}.`
+            : `Proposal #${number} (${row.summary}) failed${body.error ? `: ${body.error}` : ""}.`,
     })
     return { state }
 })

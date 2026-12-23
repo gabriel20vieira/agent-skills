@@ -7,7 +7,7 @@
         "description": "Pergunta sobre os dados da aplicação. As alterações só acontecem quando aceitas.",
         "conversations": "Conversas",
         "new": "Nova conversa",
-        "hint": "Pergunta sobre os dados da aplicação. O assistente pode consultar dados, desenhar gráficos e propor alterações, que aparecem como cartões para aceitares ou recusares.",
+        "hint": "Pergunta sobre os dados da aplicação. O assistente pode consultar dados, desenhar gráficos e propor alterações, que aparecem no painel de propostas para aceitares ou recusares.",
         "placeholder": "Escreve uma mensagem…",
         "send": "Enviar",
         "stop": "Parar",
@@ -31,7 +31,9 @@
                 "done": "Feito",
                 "rejected": "Recusada",
                 "failed": "Falhou"
-            }
+            },
+            "revised": "Atualizada pelo assistente ({n}.ª versão)",
+            "changed": "Esta proposta mudou entretanto e nada foi gravado. Vê os valores novos e aceita outra vez."
         },
         "settings": {
             "title": "Assistente",
@@ -64,11 +66,30 @@
         "tools": {
             "list_notes": "Consultou as notas",
             "chart_notes_by_month": "Desenhou um gráfico das notas",
-            "propose_note": "Preparou uma proposta de nota"
+            "propose_note": "Preparou uma proposta de nota",
+            "revise_proposal": "Corrigiu a proposta"
         },
         "chart": {
             "empty": "Sem dados para mostrar.",
             "total": "Total"
+        },
+        "proposals": {
+            "title": "Propostas",
+            "open": "Abrir o painel de propostas",
+            "close": "Fechar o painel de propostas",
+            "acceptAll": "Aceitar todas",
+            "allDone": "Alterações feitas: {n}.",
+            "stopped": "Feitas {done} de {total}. Parou na #{number}.",
+            "empty": "Quando o assistente propuser uma alteração, aparece aqui para aceitares ou recusares.",
+            "proposedLine": "Propôs #{number}",
+            "revisedLine": "Atualizou #{number}"
+        },
+        "cards": {
+            "note": {
+                "title": "Criar nota",
+                "name": "Título",
+                "body": "Texto"
+            }
         }
     },
     "settings": {
@@ -89,7 +110,8 @@
             "refused": "O modelo recusou responder a este pedido.",
             "cut_off": "A resposta do modelo ficou cortada. Tenta de novo.",
             "not_configured": "O fornecedor do assistente não está configurado (chave em falta ou inválida).",
-            "busy": "O fornecedor do assistente está ocupado. Tenta daqui a pouco."
+            "busy": "O fornecedor do assistente está ocupado. Tenta daqui a pouco.",
+            "proposal_changed": "Esta proposta mudou entretanto."
         }
     }
 }

@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { BotIcon, MessagesSquareIcon, PlusIcon, SendIcon, SparklesIcon, SquareIcon, TrashIcon } from "@lucide/vue"
+import { BotIcon, FilePenLineIcon, FilePlusIcon, ListChecksIcon, MessagesSquareIcon, PanelRightCloseIcon, PanelRightOpenIcon, PlusIcon, SendIcon, SparklesIcon, SquareIcon, TrashIcon } from "@lucide/vue"
+import { useMediaQuery } from "@vueuse/core"
 import type { AssistantProposal } from "#shared/utils/assistant"
 import { groupSegments } from "#shared/utils/assistant"
 import type { ChatEntry } from "~/composables/useAssistantChat"
 
 definePageMeta({ layout: "app", titleKey: "assistant.title", permission: ["assistant", "read"] })
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 useHead({ title: () => t("assistant.title") })
 
 const MAX_CHARS = 4000
@@ -83,23 +84,73 @@ async function open(id: number | null) {
     }
 }
 
-async function accept(proposal: AssistantProposal) {
+// The cards live in a panel beside the conversation (a sheet below lg); the reply only keeps
+// a line per card made or revised, which points at it. A new card never opens a closed panel:
+// the button shows how many are waiting.
+const proposalList = computed(() => Object.values(chat.proposals.value))
+const pendingCount = computed(() => proposalList.value.filter(proposal => proposal.state === "pending").length)
+const panelOpen = useCookie<boolean>("assistant-proposals", { default: () => true, maxAge: 60 * 60 * 24 * 365, sameSite: "lax" })
+const sheetOpen = ref(false)
+const isWide = useMediaQuery("(min-width: 1024px)")
+const highlight = ref<number | null>(null)
+const deciding = ref(false)
+let highlightTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(highlightTimer))
+watch(isWide, (wide) => {
+    if (wide) sheetOpen.value = false
+})
+
+function point(id: number) {
+    clearTimeout(highlightTimer)
+    highlight.value = id
+    highlightTimer = setTimeout(() => highlight.value = null, 2000)
+}
+
+function showProposal(id: number) {
+    if (isWide.value) panelOpen.value = true
+    else sheetOpen.value = true
+    point(id)
+}
+
+function proposalTitle(proposal: AssistantProposal) {
+    if (!proposal.title) return proposal.summary
+    return te(proposal.title) ? t(proposal.title) : proposal.title
+}
+
+// A card made or revised while the reply streams: point at it.
+const cardLines = computed(() => chat.entries.value.at(-1)?.segments.filter(segment => segment.type === "proposal") ?? [])
+watch(() => cardLines.value.length, (count, before) => {
+    if (chat.streaming.value && count > before) point(cardLines.value.at(-1)!.id)
+})
+
+async function decide(action: () => Promise<void>) {
+    deciding.value = true
     try {
-        notify.success(await chat.accept(proposal))
+        await action()
     }
     catch (error) {
         notify.error(error)
+    }
+    finally {
+        deciding.value = false
     }
 }
 
-async function reject(proposal: AssistantProposal) {
-    try {
-        await chat.reject(proposal)
+const accept = (proposal: AssistantProposal) => decide(async () => {
+    const result = await chat.accept(proposal)
+    if (result === "done") notify.success("assistant.proposal.done")
+    else if (result === "changed") point(proposal.id)
+})
+const reject = (proposal: AssistantProposal) => decide(() => chat.reject(proposal))
+const acceptAll = () => decide(async () => {
+    const { done, total, stoppedAt } = await chat.acceptAll()
+    if (!stoppedAt) {
+        notify.success("assistant.proposals.allDone", { n: done })
+        return
     }
-    catch (error) {
-        notify.error(error)
-    }
-}
+    notify.info("assistant.proposals.stopped", { done, total, number: stoppedAt.number })
+    point(stoppedAt.id)
+})
 
 async function remove(id: number) {
     const ok = await confirm({
@@ -131,6 +182,30 @@ function groups(entry: ChatEntry) {
             >
                 <Button
                     variant="outline"
+                    class="hidden lg:inline-flex"
+                    :aria-expanded="panelOpen"
+                    :title="t(panelOpen ? 'assistant.proposals.close' : 'assistant.proposals.open')"
+                    @click="panelOpen = !panelOpen"
+                >
+                    <PanelRightCloseIcon v-if="panelOpen" />
+                    <PanelRightOpenIcon v-else />
+                    {{ t("assistant.proposals.title") }}
+                    <Badge v-if="pendingCount">
+                        {{ pendingCount }}
+                    </Badge>
+                </Button>
+                <Button
+                    variant="outline"
+                    class="lg:hidden"
+                    @click="sheetOpen = true"
+                >
+                    <ListChecksIcon /> {{ t("assistant.proposals.title") }}
+                    <Badge v-if="pendingCount">
+                        {{ pendingCount }}
+                    </Badge>
+                </Button>
+                <Button
+                    variant="outline"
                     @click="drawer = true"
                 >
                     <MessagesSquareIcon /> {{ t("assistant.conversations") }}
@@ -153,141 +228,201 @@ function groups(entry: ChatEntry) {
             :description="t('assistant.disabled.body')"
         />
 
-        <template v-else>
-            <div
-                ref="scroller"
-                class="flex-1 overflow-y-auto rounded-lg border"
-                aria-live="polite"
-                @scroll.passive="onScroll"
-            >
-                <div class="mx-auto flex max-w-3xl flex-col gap-5 p-4">
-                    <div
-                        v-if="!chat.entries.value.length"
-                        class="flex flex-col items-center gap-4 py-12 text-center"
-                    >
-                        <div class="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                            <SparklesIcon class="size-6" />
+        <div
+            v-else
+            class="flex min-h-0 flex-1"
+        >
+            <div class="flex min-w-0 flex-1 flex-col gap-4">
+                <div
+                    ref="scroller"
+                    class="flex-1 overflow-y-auto rounded-lg border"
+                    aria-live="polite"
+                    @scroll.passive="onScroll"
+                >
+                    <div class="mx-auto flex max-w-3xl flex-col gap-5 p-4">
+                        <div
+                            v-if="!chat.entries.value.length"
+                            class="flex flex-col items-center gap-4 py-12 text-center"
+                        >
+                            <div class="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                <SparklesIcon class="size-6" />
+                            </div>
+                            <div class="space-y-1">
+                                <p class="font-semibold">
+                                    {{ t("assistant.welcome") }}
+                                </p>
+                                <p class="max-w-md text-sm text-muted-foreground">
+                                    {{ t("assistant.hint") }}
+                                </p>
+                            </div>
+                            <div class="flex max-w-xl flex-wrap justify-center gap-2">
+                                <Button
+                                    v-for="key in SUGGESTIONS"
+                                    :key="key"
+                                    variant="outline"
+                                    size="sm"
+                                    class="h-auto rounded-full py-1.5 whitespace-normal"
+                                    @click="send(t(key))"
+                                >
+                                    {{ t(key) }}
+                                </Button>
+                            </div>
                         </div>
-                        <div class="space-y-1">
-                            <p class="font-semibold">
-                                {{ t("assistant.welcome") }}
-                            </p>
-                            <p class="max-w-md text-sm text-muted-foreground">
-                                {{ t("assistant.hint") }}
-                            </p>
-                        </div>
-                        <div class="flex max-w-xl flex-wrap justify-center gap-2">
-                            <Button
-                                v-for="key in SUGGESTIONS"
-                                :key="key"
-                                variant="outline"
-                                size="sm"
-                                class="h-auto rounded-full py-1.5 whitespace-normal"
-                                @click="send(t(key))"
-                            >
-                                {{ t(key) }}
-                            </Button>
-                        </div>
-                    </div>
 
-                    <template
-                        v-for="entry in chat.entries.value"
-                        :key="entry.key"
-                    >
-                        <div
-                            v-if="entry.role === 'user'"
-                            class="ml-auto max-w-[85%] rounded-[14px_14px_4px_14px] bg-primary px-3.5 py-2 text-sm whitespace-pre-wrap text-primary-foreground"
+                        <template
+                            v-for="entry in chat.entries.value"
+                            :key="entry.key"
                         >
-                            {{ entry.content }}
-                        </div>
-                        <div
-                            v-else
-                            class="flex max-w-full flex-col gap-2.5"
-                        >
-                            <AssistantThinkingBlock
-                                v-if="entry.streaming && !entry.segments.length"
-                                :items="[]"
-                                :active="true"
-                                :since="entry.sentAt"
-                            />
-                            <template
-                                v-for="(group, index) in groups(entry)"
-                                :key="index"
+                            <div
+                                v-if="entry.role === 'user'"
+                                class="ml-auto max-w-[85%] rounded-[14px_14px_4px_14px] bg-primary px-3.5 py-2 text-sm whitespace-pre-wrap text-primary-foreground"
+                            >
+                                {{ entry.content }}
+                            </div>
+                            <div
+                                v-else
+                                class="flex max-w-full flex-col gap-2.5"
                             >
                                 <AssistantThinkingBlock
-                                    v-if="group.kind === 'think'"
-                                    :items="group.items"
-                                    :active="!!entry.streaming && index === groups(entry).length - 1"
-                                    :since="entry.sentAt !== undefined ? entry.sentAt + group.items[0]!.start : undefined"
+                                    v-if="entry.streaming && !entry.segments.length"
+                                    :items="[]"
+                                    :active="true"
+                                    :since="entry.sentAt"
                                 />
-                                <AssistantMarkdown
-                                    v-else-if="group.segment.type === 'text'"
-                                    :text="group.segment.text"
-                                />
-                                <AssistantChartCard
-                                    v-else-if="group.segment.type === 'chart'"
-                                    :chart="group.segment.chart"
-                                />
-                                <AssistantProposalCard
-                                    v-else-if="chat.proposals.value[group.segment.id]"
-                                    :proposal="chat.proposals.value[group.segment.id]!"
-                                    @accept="accept"
-                                    @reject="reject"
-                                />
-                            </template>
-                        </div>
-                    </template>
+                                <template
+                                    v-for="(group, index) in groups(entry)"
+                                    :key="index"
+                                >
+                                    <AssistantThinkingBlock
+                                        v-if="group.kind === 'think'"
+                                        :items="group.items"
+                                        :active="!!entry.streaming && index === groups(entry).length - 1"
+                                        :since="entry.sentAt !== undefined ? entry.sentAt + group.items[0]!.start : undefined"
+                                    />
+                                    <AssistantMarkdown
+                                        v-else-if="group.segment.type === 'text'"
+                                        :text="group.segment.text"
+                                    />
+                                    <AssistantChartCard
+                                        v-else-if="group.segment.type === 'chart'"
+                                        :chart="group.segment.chart"
+                                    />
+                                    <button
+                                        v-else-if="chat.proposals.value[group.segment.id]"
+                                        type="button"
+                                        class="flex w-fit max-w-full items-center gap-2 rounded-md border border-dashed px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted"
+                                        @click="showProposal(group.segment.id)"
+                                    >
+                                        <component
+                                            :is="group.segment.revised ? FilePenLineIcon : FilePlusIcon"
+                                            class="size-3.5 shrink-0"
+                                        />
+                                        <span class="truncate">
+                                            {{ t(group.segment.revised ? "assistant.proposals.revisedLine" : "assistant.proposals.proposedLine", { number: chat.proposals.value[group.segment.id]!.number }) }}
+                                            · {{ proposalTitle(chat.proposals.value[group.segment.id]!) }}
+                                        </span>
+                                        <Badge
+                                            variant="secondary"
+                                            class="shrink-0"
+                                        >
+                                            {{ t(`assistant.proposal.states.${chat.proposals.value[group.segment.id]!.state}`) }}
+                                        </Badge>
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
 
-                    <Alert
-                        v-if="chat.error.value"
-                        variant="destructive"
+                        <Alert
+                            v-if="chat.error.value"
+                            variant="destructive"
+                        >
+                            <AlertDescription>{{ chat.error.value }}</AlertDescription>
+                        </Alert>
+                    </div>
+                </div>
+
+                <form
+                    class="mx-auto flex w-full max-w-3xl items-end gap-2"
+                    @submit.prevent="send()"
+                >
+                    <div class="relative flex-1">
+                        <textarea
+                            ref="composer"
+                            v-model="draft"
+                            rows="1"
+                            :maxlength="MAX_CHARS"
+                            class="block max-h-50 min-h-10 w-full resize-none rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                            :placeholder="t('assistant.placeholder')"
+                            :aria-label="t('assistant.placeholder')"
+                            @keydown="onKeydown"
+                        />
+                        <span
+                            v-if="draft.length > MAX_CHARS * 0.9"
+                            class="absolute right-2 bottom-1 text-[10px] text-muted-foreground tabular-nums"
+                        >{{ draft.length }}/{{ MAX_CHARS }}</span>
+                    </div>
+                    <Button
+                        v-if="chat.streaming.value"
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        :aria-label="t('assistant.stop')"
+                        @click="chat.stop()"
                     >
-                        <AlertDescription>{{ chat.error.value }}</AlertDescription>
-                    </Alert>
-                </div>
+                        <SquareIcon />
+                    </Button>
+                    <Button
+                        v-else
+                        type="submit"
+                        size="icon"
+                        :disabled="!draft.trim()"
+                        :aria-label="t('assistant.send')"
+                    >
+                        <SendIcon />
+                    </Button>
+                </form>
             </div>
-
-            <form
-                class="mx-auto flex w-full max-w-3xl items-end gap-2"
-                @submit.prevent="send()"
+            <aside
+                class="hidden shrink-0 overflow-hidden transition-[width,margin] motion-reduce:transition-none lg:flex"
+                :class="panelOpen ? 'ml-4 w-80' : 'w-0'"
+                :inert="!panelOpen"
+                :aria-label="t('assistant.proposals.title')"
             >
-                <div class="relative flex-1">
-                    <textarea
-                        ref="composer"
-                        v-model="draft"
-                        rows="1"
-                        :maxlength="MAX_CHARS"
-                        class="block max-h-50 min-h-10 w-full resize-none rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                        :placeholder="t('assistant.placeholder')"
-                        :aria-label="t('assistant.placeholder')"
-                        @keydown="onKeydown"
+                <div class="flex min-h-0 w-80 shrink-0 flex-col rounded-lg border bg-muted/30">
+                    <AssistantProposalPanel
+                        closable
+                        :proposals="proposalList"
+                        :highlight="highlight"
+                        :changed-id="chat.changedId.value"
+                        :busy="deciding"
+                        @accept="accept"
+                        @reject="reject"
+                        @accept-all="acceptAll"
+                        @close="panelOpen = false"
                     />
-                    <span
-                        v-if="draft.length > MAX_CHARS * 0.9"
-                        class="absolute right-2 bottom-1 text-[10px] text-muted-foreground tabular-nums"
-                    >{{ draft.length }}/{{ MAX_CHARS }}</span>
                 </div>
-                <Button
-                    v-if="chat.streaming.value"
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    :aria-label="t('assistant.stop')"
-                    @click="chat.stop()"
-                >
-                    <SquareIcon />
-                </Button>
-                <Button
-                    v-else
-                    type="submit"
-                    size="icon"
-                    :disabled="!draft.trim()"
-                    :aria-label="t('assistant.send')"
-                >
-                    <SendIcon />
-                </Button>
-            </form>
-        </template>
+            </aside>
+        </div>
+
+        <Sheet v-model:open="sheetOpen">
+            <SheetContent
+                side="right"
+                class="w-[88%] gap-0 p-0"
+            >
+                <SheetHeader class="sr-only">
+                    <SheetTitle>{{ t("assistant.proposals.title") }}</SheetTitle>
+                </SheetHeader>
+                <AssistantProposalPanel
+                    :proposals="proposalList"
+                    :highlight="highlight"
+                    :changed-id="chat.changedId.value"
+                    :busy="deciding"
+                    @accept="accept"
+                    @reject="reject"
+                    @accept-all="acceptAll"
+                />
+            </SheetContent>
+        </Sheet>
 
         <Sheet v-model:open="drawer">
             <SheetContent

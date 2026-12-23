@@ -65,7 +65,12 @@ export const proposeNote = defineAssistantTool({
     permission: ["notes", "create"],
     async propose(_ctx, args) {
         return {
+            title: "assistant.cards.note.title",
             summary: `Create note "${args.title}"`,
+            fields: [
+                { label: "assistant.cards.note.name", value: args.title },
+                ...(args.body ? [{ label: "assistant.cards.note.body", value: args.body.slice(0, 200) }] : []),
+            ],
             request: { method: "POST", url: "/api/notes", body: { title: args.title, body: args.body } },
         }
     },

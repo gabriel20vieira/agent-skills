@@ -52,6 +52,9 @@ Each works alone; when they are installed, they hand over to one another:
   proposing, `node "$ATELIER" recall <words>` for what the change touches; a decision it goes
   against is said to the user, with its date, before anything is drawn.
 
+An AI assistant that proposes changes (a chat with something to accept or reject) has an agreed
+design, for the mock, the blueprint and the build: `references/assistant.md`.
+
 A change of one or two files with nothing to decide needs none of this: just do it.
 
 ## Where things live

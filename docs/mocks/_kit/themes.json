@@ -1,0 +1,24 @@
+{
+    "themes": [
+        {
+            "name": "atual",
+            "label": "Atual",
+            "source": "css:templates/nuxt-base/app/assets/css/main.css",
+            "dark": true,
+            "fonts": [
+                "https://fonts.googleapis.com/css2?family=Geist+Variable:wght@400;500;600;700&family=Geist+Mono+Variable:wght@400;500;600;700&display=swap"
+            ],
+            "layout": {
+                "nav": "side",
+                "density": "normal",
+                "content": "wide",
+                "align": "start"
+            },
+            "swatch": [
+                "oklch(1 0 0)",
+                "oklch(0.205 0 0)",
+                "oklch(0.97 0 0)"
+            ]
+        }
+    ]
+}

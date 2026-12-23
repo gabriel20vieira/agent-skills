@@ -2,7 +2,7 @@
 
 > Como o repo está organizado: um marketplace com seis plugins (web-foundation, atelier, docs-keeper, converge, refine, slice), o que cada um traz e onde vive.
 
-Updated: 2026-12-22
+Updated: 2026-12-23
 Sources: .claude-plugin/, skills/, templates/, modules/, plugins/
 
 ## O que é
@@ -47,4 +47,8 @@ O nome não pode ser `agent-skills`, que está reservado para os marketplaces da
 - As decisões do `refine` e do `atelier` ficam num só registo por projeto,
   `docs/decisions/register.json`. Cada plugin instala-se sozinho, por isso leva a sua cópia de
   `scripts/register.mjs`; um teste garante que são iguais.
+- O assistente com propostas tem um só desenho: o módulo `modules/assistant` constrói-o nos
+  projetos do template, e `references/assistant.md` do atelier descreve-o para as mocks, as
+  plantas e os projetos com outra base. A mock aprovada está em
+  `docs/mocks/assistente-propostas.html`. Quem mudar um muda o outro.
 - O índice de `docs/` no `CLAUDE.md` é escrito por `docs-index.mjs index`, nunca à mão.

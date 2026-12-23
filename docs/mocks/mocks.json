@@ -1,0 +1,27 @@
+{
+    "lang": "pt-PT",
+    "mocks": [
+        {
+            "file": "assistente-propostas.html",
+            "title": "Assistente: propostas ao lado da conversa",
+            "date": "2026-12-23",
+            "status": "implementada",
+            "decisions": [],
+            "variants": [
+                "A"
+            ],
+            "options": {
+                "A": [
+                    "Cartão com campos"
+                ]
+            },
+            "choice": {
+                "variant": "A",
+                "options": [
+                    "Cartão com campos"
+                ],
+                "source": "chat"
+            }
+        }
+    ]
+}

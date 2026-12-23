@@ -37,6 +37,8 @@ Versions live in `_kit/versions.json`; the project's theme in `_kit/theme.css`, 
    (`--decisions "a|b|c"` keeps them in `mocks.json` for the record), then replace the
    placeholder content:
    - realistic data in the project's language (names, amounts, dates, states);
+   - an AI assistant that proposes changes: start from the agreed design in
+     `references/assistant.md` (proposals in a side panel that opens and closes), do not invent one;
    - simulated state in `state: () => ({ ... })`, so "Reset" restores it;
    - every interaction clickable: buttons, filters, forms, tabs, confirmations, empty and error
      states. A mock that cannot be clicked is not a mock (`check` fails without interactions);

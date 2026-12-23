@@ -1,6 +1,6 @@
 ---
 name: web-assistant
-description: Use when a project built from the web-foundation Nuxt template should get an AI chat assistant (Ollama or Anthropic Claude) that answers from the app's data, shows its reasoning live, draws charts and proposes changes the user must accept - installs the assistant module with permission-aware tools, streaming chat, proposal cards and charts.
+description: Use when a project built from the web-foundation Nuxt template should get an AI chat assistant (Ollama or Anthropic Claude) that answers from the app's data, shows its reasoning live, draws charts and proposes changes the user must accept - installs the assistant module with permission-aware tools, streaming chat, a side panel of proposals and charts.
 ---
 
 # Assistant module
@@ -59,6 +59,13 @@ accepts, and the server verifies the result.
    commands to your tool names). Replace the `assistant.suggestions.*` texts with questions
    that fit the project.
 
+## Updating a project that already has it
+
+The module's files are copied, so an older install keeps its own. To bring in the proposals
+panel: compare with `modules/assistant/files`, take the changes (keep the project's own tools
+and edits), merge the new texts, then `npm run db:generate -- --name assistant_proposal_panel`
+(new columns `title`, `fields`, `version`, `previous_summary`, `error` in `assistant_proposals`).
+
 ## Running a model
 
 - Ollama on the same machine: `ollama pull llama3.1` (any model with tool calling; a
@@ -89,6 +96,7 @@ accepts, and the server verifies the result.
   addresses and free text about people unless the tool exists for that.
 - `assistant.enabled` stays `false` in the template default; turning it on is an admin
   decision per deployment.
+- Proposals stay in the panel beside the conversation, never as cards inside the replies.
 - Conversations are private to their owner (404 for anyone else, admins included).
 
 ## Verify
@@ -100,6 +108,9 @@ npm run test:api
 
 Browser (provider "fake" is enough): enable it, open `/assistente`, send "chart notes"
 (a reasoning block that folds to "Thought for N s", then a chart), reload and reopen the
-conversation (same reply, same order), send "propose note: Hello", accept the card, check
-the note exists and the card says Done; a second tab accepting the same card gets
-"already handled".
+conversation (same reply, same order), send "propose note: Hello" (the card
+is in the panel, the reply has one line), "revise 1: Hello again" (same card, old title struck
+through), accept it, check the note exists and the card says Done; a second tab accepting the
+same card gets "already handled", and one still showing an older version gets "changed in the
+meantime" with nothing saved. Close the panel and reload: it stays closed; the line in the reply
+opens it. On a phone width it is a sheet.

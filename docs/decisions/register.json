@@ -1,0 +1,16 @@
+{
+    "decisions": [
+        {
+            "id": "D-2026-12-23-01",
+            "date": "2026-12-23",
+            "topic": [
+                "assistente-propostas",
+                "ecrã"
+            ],
+            "statement": "Assistente: propostas ao lado da conversa: variante A, com Cartão com campos",
+            "why": "",
+            "source": "docs/mocks/assistente-propostas.html#choice",
+            "status": "active"
+        }
+    ]
+}
