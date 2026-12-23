@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistente: propostas ao lado da conversa · Mock</title>
+<!-- mock-kit:head:start -->
+<script type="importmap">{"imports":{"vue":"https://cdn.jsdelivr.net/npm/vue@3.5.44/dist/vue.esm-browser.prod.js","mermaid":"https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs"}}</script>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3/dist/index.global.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@1.65.0/dist/umd/lucide.min.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Variable:wght@400;500;600;700&amp;family=Geist+Mono+Variable:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="./_kit/theme.css">
+<link rel="stylesheet" href="./_kit/themes/atual.css">
+<script type="application/json" id="mock-kit-themes">[{"name":"atual","label":"Atual","source":"css:templates/nuxt-base/app/assets/css/main.css","dark":true,"fonts":["https://fonts.googleapis.com/css2?family=Geist+Variable:wght@400;500;600;700&family=Geist+Mono+Variable:wght@400;500;600;700&display=swap"],"layout":{"nav":"side","density":"normal","content":"wide","align":"start"},"swatch":["oklch(1 0 0)","oklch(0.205 0 0)","oklch(0.97 0 0)"]}]</script>
+<style>
+@keyframes mk-fade-in { from { opacity: 0 } }
+@keyframes mk-fade-out { to { opacity: 0 } }
+@keyframes mk-scale-in { from { opacity: 0; transform: scale(0.96) } }
+@keyframes mk-scale-out { to { opacity: 0; transform: scale(0.97) } }
+@keyframes mk-slide-up { from { opacity: 0; transform: translateY(8px) } }
+@keyframes mk-slide-down { to { opacity: 0; transform: translateY(8px) } }
+@keyframes mk-sheet-up { from { transform: translateY(100%) } }
+@keyframes mk-sheet-down { to { transform: translateY(100%) } }
+[data-mock-motion="reduced"] { --motion-fast: 0ms; --motion-normal: 0ms; --motion-slow: 0ms; --motion-overlay: 0ms; }
+[data-mock-motion="reduced"] *, [data-mock-motion="reduced"] *::before, [data-mock-motion="reduced"] *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+@media (prefers-reduced-motion: reduce) {
+    [data-mock-theme] *, [data-mock-theme] *::before, [data-mock-theme] *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
+</style>
+<style type="text/tailwindcss">
+@custom-variant dark (&:where(.dark, .dark *));
+@theme inline {
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+    --color-danger: var(--danger);
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+}
+@theme {
+    --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+    --font-heading: var(--font-sans);
+    --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+    --spacing: 0.25rem;
+    --tracking-normal: 0em;
+    --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+    --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+    --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+    --shadow-2xs: 0 1px rgb(0 0 0 / 0.05);
+    --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+    --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+    --tracking-tighter: calc(var(--tracking-normal) - 0.05em);
+    --tracking-tight: calc(var(--tracking-normal) - 0.025em);
+    --tracking-wide: calc(var(--tracking-normal) + 0.025em);
+    --tracking-wider: calc(var(--tracking-normal) + 0.05em);
+    --tracking-widest: calc(var(--tracking-normal) + 0.1em);
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+    --color-danger: var(--danger);
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --animate-fade-in: mk-fade-in var(--motion-normal) var(--ease-out) both;
+    --animate-fade-out: mk-fade-out var(--motion-fast) var(--ease-in) both;
+    --animate-scale-in: mk-scale-in var(--motion-overlay) var(--ease-out) both;
+    --animate-scale-out: mk-scale-out var(--motion-fast) var(--ease-in) both;
+    --animate-slide-up: mk-slide-up var(--motion-normal) var(--ease-out) both;
+    --animate-slide-down: mk-slide-down var(--motion-fast) var(--ease-in) both;
+    --animate-sheet-up: mk-sheet-up var(--motion-overlay) var(--ease-out) both;
+    --animate-sheet-down: mk-sheet-down var(--motion-fast) var(--ease-in) both;
+}
+</style>
+<!-- mock-kit:head:end -->
+<style>[v-cloak] { display: none; }</style>
+</head>
+<body class="bg-white text-slate-900 antialiased">
+<div id="app" v-cloak>
+    <mock-bar title="Assistente: propostas ao lado da conversa"></mock-bar>
+    <main class="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
+        <mock-frame>
+            <div class="relative flex h-[680px] min-h-0 overflow-hidden bg-background">
+                <nav class="hidden w-44 shrink-0 flex-col gap-1 border-r border-border bg-muted/40 p-3 text-sm @5xl:flex">
+                    <p class="px-2 pb-3 font-semibold">A minha loja</p>
+                    <span v-for="n in menu" :key="n.nome" class="flex items-center gap-2 rounded-md px-2 py-1.5" :class="n.ativo ? 'bg-primary/10 font-medium' : 'text-muted-foreground'"><mock-icon :name="n.icone" :size="15"></mock-icon>{{ n.nome }}</span>
+                </nav>
+
+                <section class="flex min-w-0 flex-1 flex-col">
+                    <header class="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+                        <p class="min-w-0 truncate text-sm font-semibold">{{ state.mensagens.length ? 'Preços e clientes de dezembro' : 'Nova conversa' }}</p>
+                        <div class="flex shrink-0 gap-2">
+                            <button type="button" class="flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm hover:bg-muted @4xl:hidden" @click="state.gaveta = true">
+                                <mock-icon name="list-checks" :size="15"></mock-icon>Propostas
+                                <span v-if="pendentes.length" class="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{{ pendentes.length }}</span>
+                            </button>
+                            <button type="button" class="hidden items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm hover:bg-muted @4xl:flex" :class="state.painel && 'bg-muted'" :aria-expanded="state.painel" :title="state.painel ? 'Fechar o painel' : 'Abrir o painel'" @click="state.painel = !state.painel">
+                                <mock-icon :name="state.painel ? 'panel-right-close' : 'panel-right-open'" :size="15"></mock-icon>Propostas
+                                <span v-if="pendentes.length" class="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{{ pendentes.length }}</span>
+                            </button>
+                            <button type="button" class="rounded-md border border-border p-2 hover:bg-muted" aria-label="Nova conversa" title="Nova conversa" @click="nova()"><mock-icon name="plus" :size="16"></mock-icon></button>
+                        </div>
+                    </header>
+
+                    <div ref="conversa" class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+                        <div v-if="!state.mensagens.length" class="m-auto max-w-sm text-center">
+                            <p class="font-semibold">Em que posso ajudar?</p>
+                            <p class="mt-1 text-sm text-muted-foreground">Consulto os dados e proponho alterações. Nada é gravado sem aceitares.</p>
+                        </div>
+                        <template v-for="(m, i) in state.mensagens" :key="i">
+                            <div v-if="m.de === 'eu'" class="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground">{{ m.texto }}</div>
+                            <div v-else-if="m.de === 'ia'" class="max-w-[85%] text-sm leading-relaxed">{{ m.texto }}</div>
+                            <button v-else type="button" class="flex w-fit max-w-full items-center gap-2 rounded-md border border-dashed border-border px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted" @click="mostrar(m.id)">
+                                <mock-icon :name="m.revista ? 'pencil' : 'file-plus'" :size="13" class="shrink-0"></mock-icon>
+                                <span class="truncate">{{ m.revista ? 'Atualizou' : 'Propôs' }} #{{ m.id }} · {{ proposta(m.id).titulo }}</span>
+                                <estado-chip :estado="proposta(m.id).estado"></estado-chip>
+                            </button>
+                        </template>
+                        <div v-if="state.aPensar" class="flex items-center gap-2 text-xs text-muted-foreground"><mock-icon name="loader" :size="13" class="animate-spin"></mock-icon>A pensar…</div>
+                    </div>
+
+                    <footer class="border-t border-border p-3">
+                        <div class="mb-2 flex flex-wrap gap-1.5">
+                            <button v-if="sugestao" type="button" class="rounded-full border border-border px-3 py-1.5 text-left text-xs hover:bg-muted" :disabled="state.aPensar" @click="enviar(sugestao)">{{ sugestao }}</button>
+                            <button v-if="podeSimular" type="button" class="flex items-center gap-1 rounded-full border border-dashed border-border px-3 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted" @click="simular()"><mock-icon name="flask-conical" :size="12"></mock-icon>Simular: a #1 mudou noutro separador</button>
+                        </div>
+                        <form class="flex gap-2" @submit.prevent="enviar(state.texto)">
+                            <input v-model="state.texto" class="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm" placeholder="Escreve uma mensagem…" aria-label="Escreve uma mensagem">
+                            <button type="submit" class="rounded-md bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" :disabled="!state.texto.trim()" aria-label="Enviar"><mock-icon name="send" :size="16"></mock-icon></button>
+                        </form>
+                    </footer>
+                </section>
+
+                <aside class="hidden shrink-0 overflow-hidden bg-muted/30 transition-[width] duration-(--motion-normal) @4xl:flex" :class="state.painel ? 'w-80 border-l border-border' : 'w-0'" :inert="!state.painel" aria-label="Propostas">
+                    <div class="flex min-h-0 w-80 shrink-0 flex-col"><painel-propostas v-bind="painel" fechavel @fechar="state.painel = false" @aceitar="aceitar" @recusar="recusar" @todas="aceitarTodas"></painel-propostas></div>
+                </aside>
+
+                <template v-if="state.gaveta">
+                    <div class="absolute inset-0 z-40 bg-black/40 @4xl:hidden" @click="state.gaveta = false"></div>
+                    <aside class="absolute inset-y-0 right-0 z-50 flex w-[88%] max-w-sm flex-col bg-background shadow-lg @4xl:hidden">
+                        <painel-propostas v-bind="painel" fechavel @fechar="state.gaveta = false" @aceitar="aceitar" @recusar="recusar" @todas="aceitarTodas"></painel-propostas>
+                    </aside>
+                </template>
+            </div>
+        </mock-frame>
+    </main>
+    <mock-toast></mock-toast>
+</div>
+<script type="module">
+import { createMock } from "./_kit/kit.js"
+
+const ESTADOS = {
+    pendente: ["Pendente", "bg-warning/15 text-warning"],
+    aplicar: ["A aplicar…", "bg-muted text-muted-foreground"],
+    feito: ["Feito", "bg-success/10 text-success"],
+    recusada: ["Recusada", "bg-muted text-muted-foreground"],
+    falhou: ["Falhou", "bg-destructive/10 text-destructive"],
+}
+
+const EstadoChip = {
+    props: { estado: String },
+    computed: { info() { return ESTADOS[this.estado] } },
+    template: `<span class="shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-medium" :class="info[1]">{{ info[0] }}</span>`,
+}
+
+// c.v: the value now; c.atual: what the app has today; c.era: the assistant's previous version.
+const PropostaCard = {
+    components: { EstadoChip },
+    props: { p: Object, campos: Boolean, destaque: Boolean, ocupado: Boolean },
+    emits: ["aceitar", "recusar"],
+    template: `
+<article class="flex shrink-0 flex-col gap-2 rounded-lg border bg-card p-3 text-sm shadow-sm transition" :class="[destaque ? 'border-primary ring-2 ring-primary/30' : 'border-border', p.estado === 'recusada' && 'opacity-60']">
+    <div class="flex items-start justify-between gap-2">
+        <p class="font-medium"><span class="text-muted-foreground">#{{ p.id }}</span> {{ p.titulo }}</p>
+        <estado-chip :estado="p.estado"></estado-chip>
+    </div>
+    <p v-if="p.versao > 1 && p.estado === 'pendente'" class="w-fit rounded bg-primary/10 px-1.5 py-0.5 text-[11px]">Atualizada pelo assistente ({{ p.versao }}.ª versão)</p>
+    <dl v-if="campos" class="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-1 text-xs">
+        <template v-for="c in p.campos" :key="c.k">
+            <dt class="text-muted-foreground">{{ c.k }}</dt>
+            <dd class="flex flex-wrap items-center gap-1.5">
+                <template v-if="c.atual"><span class="text-muted-foreground">{{ c.atual }}</span><mock-icon name="arrow-right" :size="11"></mock-icon></template>
+                <del v-if="c.era && p.estado === 'pendente'" class="text-muted-foreground">{{ c.era }}</del>
+                <span class="font-semibold">{{ c.v }}</span>
+            </dd>
+        </template>
+    </dl>
+    <p v-else class="text-sm">
+        <template v-for="(f, i) in p.frase" :key="i"><template v-if="f.campo"><del v-if="campo(f.campo).era && p.estado === 'pendente'" class="mr-1 text-muted-foreground">{{ campo(f.campo).era }}</del><strong>{{ campo(f.campo).v }}</strong></template><template v-else>{{ f }}</template></template>
+    </p>
+    <p v-if="p.aviso" role="alert" class="rounded-md border px-2 py-1.5 text-xs" :class="p.estado === 'falhou' ? 'border-destructive/40 text-destructive' : 'border-warning/50 text-foreground'">{{ p.aviso }}</p>
+    <div v-if="p.estado === 'pendente'" class="flex gap-2 pt-1">
+        <button type="button" class="flex-1 rounded-md bg-primary px-3 py-2 text-xs font-medium text-primary-foreground disabled:opacity-50" :disabled="ocupado" @click="$emit('aceitar')">Aceitar</button>
+        <button type="button" class="rounded-md border border-border px-3 py-2 text-xs hover:bg-muted disabled:opacity-50" :disabled="ocupado" @click="$emit('recusar')">Recusar</button>
+    </div>
+</article>`,
+    methods: { campo(k) { return this.p.campos.find((c) => c.k === k) } },
+}
+
+const PainelPropostas = {
+    components: { PropostaCard },
+    props: { propostas: Array, pendentes: Number, campos: Boolean, destaque: Number, ocupado: Boolean, fechavel: Boolean },
+    emits: ["aceitar", "recusar", "todas", "fechar"],
+    template: `
+<div class="flex min-h-0 flex-1 flex-col">
+    <div class="flex min-h-13 items-center gap-2 border-b border-border px-3 py-2">
+        <p class="flex-1 text-sm font-semibold">Propostas <span v-if="pendentes" class="ml-1 rounded-full bg-primary px-1.5 text-xs font-normal text-primary-foreground">{{ pendentes }}</span></p>
+        <button v-if="pendentes > 1" type="button" class="rounded-md border border-border bg-background px-2.5 py-1.5 text-xs hover:bg-muted disabled:opacity-50" :disabled="ocupado" @click="$emit('todas')">Aceitar todas</button>
+        <button v-if="fechavel" type="button" class="rounded-md p-2 hover:bg-muted" aria-label="Fechar painel" title="Fechar painel" @click="$emit('fechar')"><mock-icon name="x" :size="16"></mock-icon></button>
+    </div>
+    <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
+        <p v-if="!propostas.length" class="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">Quando o assistente propuser uma alteração, aparece aqui para aceitares ou recusares.</p>
+        <proposta-card v-for="p in propostas" :key="p.id" :p="p" :campos="campos" :destaque="destaque === p.id" :ocupado="ocupado" @aceitar="$emit('aceitar', p)" @recusar="$emit('recusar', p)"></proposta-card>
+    </div>
+</div>`,
+}
+
+const PRECO = () => ({ titulo: "Mudar o preço", campos: [{ k: "Produto", v: "Vela de soja" }, { k: "Preço", v: "14,00 €", atual: "10,00 €" }], frase: ["Mudar o preço de “Vela de soja” de 10,00 € para ", { campo: "Preço" }] })
+const CLIENTE = () => ({ titulo: "Criar cliente", campos: [{ k: "Nome", v: "Marta Lopes" }, { k: "Email", v: "marta@exemplo.pt" }], frase: ["Criar a cliente ", { campo: "Nome" }, " com o email ", { campo: "Email" }], falha: "Já existe um cliente com este email." })
+const STOCK = () => ({ titulo: "Acertar o stock", campos: [{ k: "Produto", v: "Sabonete de lavanda" }, { k: "Stock", v: "24", atual: "18" }], frase: ["Acertar o stock de “Sabonete de lavanda” de 18 para ", { campo: "Stock" }] })
+
+// What the user can send, in order, and what the assistant does.
+const GUIAO = [
+    { pedido: "Sobe a vela de soja para 14 €", faz: (m) => { m.propor(PRECO()); return "Preparei a mudança de preço. Aceita-a no painel para a gravar." } },
+    { pedido: "Afinal, põe 12 €", faz: (m) => m.corrigirPreco("12,00 €") },
+    { pedido: "Regista a cliente Marta Lopes e acerta o sabonete para 24", faz: (m) => { m.propor(CLIENTE()); m.propor(STOCK()); return "Fiz duas propostas: a cliente nova e o acerto de stock." } },
+    { pedido: "Pensando melhor, a vela fica a 13 €", faz: (m) => m.corrigirPreco("13,00 €") },
+]
+
+const inicio = () => ({
+    passo: 2,
+    mensagens: [
+        { de: "eu", texto: GUIAO[0].pedido },
+        { de: "ia", texto: "Preparei a mudança de preço. Aceita-a no painel para a gravar." },
+        { de: "ref", id: 1 },
+        { de: "eu", texto: GUIAO[1].pedido },
+        { de: "ia", texto: "Corrigi a proposta #1 para 12,00 €." },
+        { de: "ref", id: 1, revista: true },
+    ],
+    propostas: [{ ...PRECO(), id: 1, estado: "pendente", versao: 2, aviso: "", campos: [{ k: "Produto", v: "Vela de soja" }, { k: "Preço", v: "12,00 €", atual: "10,00 €", era: "14,00 €" }] }],
+})
+const vazia = () => ({ passo: 0, mensagens: [], propostas: [], destaque: null, aPensar: false, ocupado: false, noutro: "", gaveta: false })
+
+createMock({
+    variants: ["A"],
+    options: { A: [
+        { id: "Cartão com campos", where: "Assistente > Propostas > Cartão", go: (state) => { if (!state.propostas.length) Object.assign(state, inicio()) } },
+    ] },
+    themes: [],
+    components: { EstadoChip, PropostaCard, PainelPropostas },
+    state: () => ({ ...vazia(), ...inicio(), texto: "", painel: true }),
+    computed: {
+        menu() { return [{ nome: "Início", icone: "house" }, { nome: "Produtos", icone: "package" }, { nome: "Clientes", icone: "users" }, { nome: "Assistente", icone: "bot", ativo: true }] },
+        pendentes() { return this.state.propostas.filter((p) => p.estado === "pendente") },
+        ordenadas() { return [...this.state.propostas].sort((a, b) => (b.estado === "pendente") - (a.estado === "pendente") || b.id - a.id) },
+        painel() { return { propostas: this.ordenadas, pendentes: this.pendentes.length, campos: this.option("Cartão com campos"), destaque: this.state.destaque, ocupado: this.state.ocupado } },
+        sugestao() { return GUIAO[this.state.passo]?.pedido ?? "" },
+        podeSimular() { return this.proposta(1)?.estado === "pendente" && !this.state.noutro && !this.state.aPensar },
+    },
+    methods: {
+        proposta(id) { return this.state.propostas.find((p) => p.id === id) },
+        nova() { Object.assign(this.state, vazia()) },
+        destacar(id) {
+            this.state.destaque = id
+            setTimeout(() => { if (this.state.destaque === id) this.state.destaque = null }, 2000)
+        },
+        mostrar(id) { this.state.painel = true; this.state.gaveta = true; this.destacar(id) },
+        rever(p, preco) {
+            const c = p.campos.find((x) => x.k === "Preço")
+            c.era = c.v
+            c.v = preco
+            p.versao++
+        },
+        enviar(texto) {
+            const pedido = (texto ?? "").trim()
+            if (!pedido || this.state.aPensar) return
+            const { state } = this
+            state.texto = ""
+            const passo = pedido === this.sugestao ? GUIAO[state.passo] : null
+            state.mensagens.push({ de: "eu", texto: pedido })
+            state.aPensar = true
+            this.fundo()
+            setTimeout(() => {
+                if (!state.aPensar) return
+                state.aPensar = false
+                const refs = []
+                const propor = (p) => {
+                    const id = state.propostas.length + 1
+                    state.propostas.push({ ...p, id, estado: "pendente", versao: 1, aviso: "" })
+                    refs.push({ de: "ref", id })
+                }
+                const corrigirPreco = (preco) => {
+                    const p = [...state.propostas].reverse().find((x) => x.titulo === "Mudar o preço")
+                    if (p.estado !== "pendente") {
+                        const novo = PRECO()
+                        Object.assign(novo.campos[1], { v: preco, atual: p.estado === "feito" ? p.campos[1].v : "10,00 €" })
+                        novo.frase = ["Mudar o preço de “Vela de soja” de " + novo.campos[1].atual + " para ", { campo: "Preço" }]
+                        propor(novo)
+                        return "A #" + p.id + " já está fechada e não muda. Fiz uma proposta nova."
+                    }
+                    this.rever(p, preco)
+                    p.aviso = ""
+                    refs.push({ de: "ref", id: p.id, revista: true })
+                    return "Corrigi a proposta #" + p.id + " para " + preco + "."
+                }
+                let resposta = "Nesta mock só respondo às sugestões por cima da caixa de texto."
+                if (passo) { resposta = passo.faz({ propor, corrigirPreco }); state.passo++ }
+                state.mensagens.push({ de: "ia", texto: resposta }, ...refs)
+                if (refs.length) this.destacar(refs.at(-1).id)
+                this.fundo()
+            }, 800)
+        },
+        fundo() { this.$nextTick(() => { const el = this.$refs.conversa; if (el) el.scrollTop = el.scrollHeight }) },
+        simular() { this.state.noutro = "11,00 €"; this.toast("A #1 mudou noutro separador. Agora carrega em Aceitar.") },
+        /** Resolves to true when the change was made. */
+        async aplicar(p) {
+            if (p.id === 1 && this.state.noutro) {
+                this.rever(p, this.state.noutro)
+                this.state.noutro = ""
+                p.aviso = "Esta proposta mudou entretanto e nada foi gravado. Vê os valores novos e aceita outra vez."
+                this.destacar(p.id)
+                return false
+            }
+            p.aviso = ""
+            p.estado = "aplicar"
+            await new Promise((ok) => setTimeout(ok, 600))
+            p.estado = p.falha ? "falhou" : "feito"
+            p.aviso = p.falha ?? ""
+            return !p.falha
+        },
+        async aceitar(p) {
+            this.state.ocupado = true
+            if (await this.aplicar(p)) this.toast("Alteração feita.")
+            this.state.ocupado = false
+        },
+        recusar(p) { p.estado = "recusada"; p.aviso = ""; this.toast("Proposta #" + p.id + " recusada.") },
+        async aceitarTodas() {
+            this.state.ocupado = true
+            const fila = [...this.pendentes].sort((a, b) => a.id - b.id)
+            let feitas = 0
+            for (const p of fila) {
+                if (!await this.aplicar(p)) break
+                feitas++
+            }
+            this.state.ocupado = false
+            this.toast(feitas === fila.length ? feitas + " alterações feitas." : feitas + " de " + fila.length + " feitas. Parou na #" + fila[feitas].id + ".")
+        },
+    },
+})
+</script>
+</body>
+</html>

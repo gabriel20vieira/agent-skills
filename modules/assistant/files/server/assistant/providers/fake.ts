@@ -5,6 +5,7 @@ import type { ChatChunk, ChatMessage, ChatProvider, ToolSpec } from "../provider
  * in production. It "thinks" before every answer. Commands in the last user message:
  * - "list notes"            -> calls list_notes, then summarises the result
  * - "propose note: <title>" -> calls propose_note
+ * - "revise <n>: <title>"   -> calls revise_proposal on card #n
  * - "chart notes"           -> calls chart_notes_by_month
  * - anything else           -> echoes the message
  */
@@ -33,6 +34,11 @@ export function createFakeProvider(): ChatProvider {
             const propose = /^propose note:\s*(.+)$/i.exec(text)
             if (propose) {
                 yield { type: "tool_calls", calls: [{ id: "call-1", name: "propose_note", arguments: { title: propose[1]!.trim() } }] }
+                return
+            }
+            const revise = /^revise (\d+):\s*(.+)$/i.exec(text)
+            if (revise) {
+                yield { type: "tool_calls", calls: [{ id: "call-1", name: "revise_proposal", arguments: { number: Number(revise[1]), arguments: { title: revise[2]!.trim() } } }] }
                 return
             }
             yield { type: "text", text: "You said: " }

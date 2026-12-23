@@ -70,7 +70,12 @@ export const proposeProductPrice = defineAssistantTool({
     async propose(ctx, args) {
         const product = await ctx.api<Product>(`/api/products/${args.id}`)
         return {
+            title: "assistant.cards.price.title",
             summary: `Change the price of "${product.name}" from ${product.price} to ${args.price}`,
+            fields: [
+                { label: "assistant.cards.price.product", value: product.name },
+                { label: "assistant.cards.price.price", value: `${args.price} €`, current: `${product.price} €` },
+            ],
             request: { method: "PATCH", url: `/api/products/${args.id}`, body: { price: args.price } },
         }
     },
@@ -82,8 +87,14 @@ export const proposeProductPrice = defineAssistantTool({
 ```
 
 - Name starts with `propose_` (enforced).
-- `propose` reads what it needs to write a clear, specific `summary` (the user decides on
-  it) and returns the exact REST call the browser will make.
+- `propose` reads what it needs to show the user exactly what will change, and returns the
+  exact REST call the browser will make.
+- `fields` are the lines of the card: `value` is the new value and `current` what the app has
+  today (only when it changes something). `label` and `title` are i18n keys (or plain text). Give
+  them whenever there is more than one value; without them the card shows only `summary`.
+- `summary` is always needed: one clear, specific sentence, also used in the notes to the model.
+- Revising is free: `revise_proposal` calls `propose` again with the complete new arguments, so
+  keep it free of side effects and the labels the same from one call to the next.
 - `request.url` is one of the app's own `/api/...` routes, never an external URL.
 - `verify` re-reads the database through the API and returns `true` only if the change
   is really there. For creates, use the `resultId` argument (the id the REST call
@@ -95,6 +106,7 @@ export const proposeProductPrice = defineAssistantTool({
 1. Add the tool to `ASSISTANT_TOOLS` in `server/assistant/registry.ts`, and its step label to
    `assistant.tools.<name>` in `i18n/locales/pt-PT.json` and `en-US.json` (shown in the
    reasoning block; the tool name is the fallback).
+   Add the card's texts under `assistant.cards.<name>` in both files.
 2. In `test/api/assistant.test.ts`, extend the fake provider trigger (in
    `server/assistant/providers/fake.ts`, e.g. `"propose price: <id> <price>"`) and assert:
    the tool is offered only to roles with the permission, a chart tool emits a `chart` event

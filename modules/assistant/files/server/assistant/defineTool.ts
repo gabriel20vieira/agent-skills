@@ -1,6 +1,7 @@
 import type { H3Event } from "h3"
 import { z } from "zod"
-import type { AssistantChart, AssistantProposal } from "#shared/utils/assistant"
+import type { AssistantChart } from "#shared/utils/assistant"
+import type { ProposalDraft } from "../services/assistant"
 import type { ToolSpec } from "./provider"
 
 export interface ToolContext {
@@ -31,10 +32,11 @@ export interface ReadTool<S extends z.ZodType = z.ZodType> extends BaseTool<S> {
 /**
  * Proposes a write. The assistant never writes: it produces a card, the user accepts, the
  * browser calls `request` through the normal API, and `verify` re-reads the result.
+ * `propose` runs again, with new arguments, when the assistant revises a pending card.
  */
 export interface ProposeTool<S extends z.ZodType = z.ZodType> extends BaseTool<S> {
     kind: "propose"
-    propose: (ctx: ToolContext, args: z.infer<S>) => Promise<{ summary: string, request: AssistantProposal["request"] }>
+    propose: (ctx: ToolContext, args: z.infer<S>) => Promise<ProposalDraft>
     /** True when the database shows the proposed change happened. */
     verify: (ctx: ToolContext, args: z.infer<S>, resultId: string | number | undefined) => Promise<boolean>
 }

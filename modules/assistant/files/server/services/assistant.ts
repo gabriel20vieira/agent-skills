@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm"
-import type { AssistantMessageView, AssistantProposal, AssistantSegment, ProposalState } from "#shared/utils/assistant"
+import { and, asc, count, desc, eq, inArray, lte, sql } from "drizzle-orm"
+import type { AssistantMessageView, AssistantProposal, AssistantSegment, ProposalField, ProposalState } from "#shared/utils/assistant"
+import { reviseFields } from "#shared/utils/assistant"
 import { assistantConversations, assistantMessages, assistantProposals } from "../db/schema"
 import type { ChatMessage, ToolCall } from "../assistant/provider"
 
@@ -96,16 +97,83 @@ export async function conversationView(userId: number, id: number) {
     flush()
     const proposals = await useDb().select().from(assistantProposals)
         .where(eq(assistantProposals.conversationId, id)).orderBy(asc(assistantProposals.id))
-    return { id: conversation.id, title: conversation.title, messages, proposals: proposals.map(toProposal) }
+    return { id: conversation.id, title: conversation.title, messages, proposals: proposals.map((row, index) => toProposal(row, index + 1)) }
 }
 
-export function toProposal(row: typeof assistantProposals.$inferSelect): AssistantProposal {
-    return { id: row.id, tool: row.tool, summary: row.summary, state: row.state, request: row.request }
+type ProposalRow = typeof assistantProposals.$inferSelect
+
+/** What a propose_* tool returns: the card, and the REST call behind it. */
+export interface ProposalDraft {
+    title?: string
+    summary: string
+    fields?: Pick<ProposalField, "label" | "value" | "current">[]
+    request: AssistantProposal["request"]
 }
 
-export async function createProposal(input: { conversationId: number, userId: number, tool: string, args: Record<string, unknown>, summary: string, request: AssistantProposal["request"] }) {
-    const [result] = await useDb().insert(assistantProposals).values({ ...input, state: "pending" }).$returningId()
+export function toProposal(row: ProposalRow, number: number): AssistantProposal {
+    return {
+        id: row.id,
+        number,
+        tool: row.tool,
+        title: row.title,
+        summary: row.summary,
+        fields: row.fields ?? [],
+        state: row.state,
+        request: row.request,
+        version: row.version,
+        previousSummary: row.previousSummary,
+        error: row.error,
+    }
+}
+
+/** Position of a card in its conversation. Cards are only deleted with the conversation, so it never changes. */
+export async function proposalNumber(row: Pick<ProposalRow, "id" | "conversationId">) {
+    const [result] = await useDb().select({ total: count() }).from(assistantProposals)
+        .where(and(eq(assistantProposals.conversationId, row.conversationId), lte(assistantProposals.id, row.id)))
+    return result!.total
+}
+
+/** The card the model calls "#n" in this conversation. */
+export async function findProposalByNumber(userId: number, conversationId: number, number: number) {
+    const [row] = await useDb().select().from(assistantProposals)
+        .where(and(eq(assistantProposals.conversationId, conversationId), eq(assistantProposals.userId, userId)))
+        .orderBy(asc(assistantProposals.id)).limit(1).offset(number - 1)
+    return row ?? null
+}
+
+export async function createProposal(input: { conversationId: number, userId: number, tool: string, args: Record<string, unknown>, draft: ProposalDraft }) {
+    const { draft, ...owner } = input
+    const [result] = await useDb().insert(assistantProposals).values({
+        ...owner,
+        title: draft.title ?? null,
+        summary: draft.summary,
+        fields: draft.fields ?? null,
+        request: draft.request,
+        state: "pending",
+    }).$returningId()
     return getProposal(input.userId, result!.id)
+}
+
+/**
+ * The assistant changes a card it made while the user has not acted on it. The update only
+ * applies to the pending version it was computed from, so a card being accepted or already
+ * handled never changes under the user. Null when it can no longer change.
+ */
+export async function reviseProposal(current: ProposalRow, args: Record<string, unknown>, draft: ProposalDraft) {
+    const [result] = await useDb().update(assistantProposals)
+        .set({
+            args,
+            title: draft.title ?? null,
+            summary: draft.summary,
+            fields: draft.fields ? reviseFields(current.fields ?? [], draft.fields) : null,
+            request: draft.request,
+            previousSummary: current.summary,
+            version: sql`${assistantProposals.version} + 1`,
+        })
+        .where(and(eq(assistantProposals.id, current.id), eq(assistantProposals.state, "pending"), eq(assistantProposals.version, current.version)))
+    if (result.affectedRows !== 1) return null
+    realtime.publishToUser(current.userId, "assistant.proposal_updated", { id: current.id })
+    return getProposal(current.userId, current.id)
 }
 
 export async function getProposal(userId: number, id: number) {
@@ -117,14 +185,22 @@ export async function getProposal(userId: number, id: number) {
 
 /**
  * Atomic state change: only succeeds when the proposal is still in `from`, so two tabs
- * (or a double click) cannot both run it. 409 otherwise.
+ * (or a double click) cannot both run it. 409 otherwise. With `version`, it must also be
+ * the version the user saw: the assistant may have revised the card since.
  */
-export async function transitionProposal(userId: number, id: number, from: ProposalState, to: ProposalState, resultId?: string) {
+export async function transitionProposal(userId: number, id: number, from: ProposalState, to: ProposalState, extra: { version?: number, resultId?: string, error?: string } = {}) {
+    const { version, ...values } = extra
     const [result] = await useDb().update(assistantProposals)
-        .set({ state: to, ...(resultId !== undefined ? { resultId } : {}) })
-        .where(and(eq(assistantProposals.id, id), eq(assistantProposals.userId, userId), eq(assistantProposals.state, from)))
+        .set({ state: to, ...values })
+        .where(and(
+            eq(assistantProposals.id, id),
+            eq(assistantProposals.userId, userId),
+            eq(assistantProposals.state, from),
+            version === undefined ? undefined : eq(assistantProposals.version, version),
+        ))
     if (result.affectedRows !== 1) {
-        await getProposal(userId, id)
+        const row = await getProposal(userId, id)
+        if (row.state === from) throw fail(409, "assistant.proposal_changed")
         throw fail(409, "assistant.proposal_handled")
     }
     realtime.publishToUser(userId, "assistant.proposal_updated", { id })

@@ -1,5 +1,5 @@
 import { foreignKey, index, int, json, mediumtext, mysqlTable, timestamp, varchar } from "drizzle-orm/mysql-core"
-import type { AssistantProposal, AssistantSegment, ProposalState } from "#shared/utils/assistant"
+import type { AssistantProposal, AssistantSegment, ProposalField, ProposalState } from "#shared/utils/assistant"
 import { users } from "./users"
 
 // Foreign keys are named by hand: the generated names exceed MySQL's 64-character limit.
@@ -37,10 +37,18 @@ export const assistantProposals = mysqlTable("assistant_proposals", {
     userId: int("user_id").notNull(),
     tool: varchar("tool", { length: 64 }).notNull(),
     args: json("args").$type<Record<string, unknown>>().notNull(),
+    title: varchar("title", { length: 120 }),
     summary: varchar("summary", { length: 500 }).notNull(),
+    fields: json("fields").$type<ProposalField[]>(),
+    /** 1 when proposed; +1 each time the assistant revises it while still pending. */
+    version: int("version").notNull().default(1),
+    /** The summary before the last revision, to show what changed. */
+    previousSummary: varchar("previous_summary", { length: 500 }),
     request: json("request").$type<AssistantProposal["request"]>().notNull(),
     state: varchar("state", { length: 16 }).$type<ProposalState>().notNull().default("pending"),
     resultId: varchar("result_id", { length: 64 }),
+    /** Error code of a change that failed. */
+    error: varchar("error", { length: 200 }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
 }, table => [

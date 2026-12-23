@@ -11,9 +11,13 @@ How it stays safe (spec §15):
 - **Charts** are computed on the server by chart tools; the model never supplies numbers.
 - **Tools offered** to the model are filtered by `can()` and re-checked on every call.
 - **Writes** are only `propose_*` tools. They create a card; the user accepts; `claim` is
-  atomic (`UPDATE ... WHERE state = 'pending'`, 409 otherwise); the browser runs the normal
+  atomic (`UPDATE ... WHERE state = 'pending' AND version = <the one on screen>`, 409 otherwise); the browser runs the normal
   REST call; `settle` re-reads the database through the tool's `verify()`; a system note
   tells the model what happened.
+- **Revisions**: `revise_proposal` (part of the loop, offered with any `propose_*` tool) runs the
+  card's own tool again, with its permission and validation, and updates the card in place. Only
+  a pending card of the same conversation can change. If the user accepts an older version,
+  nothing runs and the card shows the new values (`assistant.proposal_changed`).
 - **Keys** live in the server environment (`ANTHROPIC_API_KEY`), never in settings.
 - At most 6 model calls and 120 s per turn; SSE with `X-Accel-Buffering: no`.
 
@@ -21,7 +25,14 @@ What the user sees:
 - The model's reasoning streams live in a block that folds to "Thought for N s" (Ollama
   `think`, Anthropic adaptive thinking with `display: "summarized"`), with each tool step
   as a chip.
-- Answers in Markdown (sanitised), proposal cards and charts in the order they happened.
+- Answers in Markdown (sanitised) and charts in the order they happened. Each proposal made or
+  revised leaves one line in the reply that points at its card.
+- The cards are in a **panel beside the conversation**, which opens and closes (remembered in a
+  cookie); below `lg` it is a sheet. The button always shows how many are waiting, and a new
+  card never opens a closed panel. Waiting cards come first; "Accept all" goes in order and stops
+  at the first that is not done. A new message leaves waiting cards open.
+- A card shows the tool's `fields` ("Price: 10 € -> 12 €"), or its `summary` when it gives none.
+  After a revision, the assistant's previous values are struck through.
 - Every reply is stored as ordered segments (`assistant_messages.segments`), so a reload
   shows the same reply.
 - New conversations get a short title written by the model.
@@ -45,7 +56,7 @@ Adds:
   `normalizeChart`), `shared/schemas/assistant.ts`.
 - `app/composables/useAssistantChat.ts`.
 - `app/components/`: `AssistantThinkingBlock.vue`, `AssistantMarkdown.vue`,
-  `AssistantChartCard.vue`, `AssistantProposalCard.vue`, `AssistantSettings.vue`.
+  `AssistantChartCard.vue`, `AssistantProposalPanel.vue`, `AssistantProposalCard.vue`, `AssistantSettings.vue`.
 - `app/pages/assistente.vue`.
 - `test/api/assistant.test.ts` (fake provider), `test/unit/assistantSegments.test.ts`,
   `test/unit/assistantProviders.test.ts`.

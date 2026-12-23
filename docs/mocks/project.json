@@ -1,0 +1,15 @@
+{
+    "adapter": null,
+    "packageManager": "npm",
+    "install": "npm ci",
+    "checks": [
+        "node --test skills/*/scripts/*.test.mjs plugins/*/skills/*/scripts/*.test.mjs",
+        "node plugins/docs-keeper/skills/docs-keeper/scripts/docs-index.mjs check",
+        "npm run check"
+    ],
+    "ports": {
+        "app": 3000,
+        "mocks": 8765
+    },
+    "rules": []
+}

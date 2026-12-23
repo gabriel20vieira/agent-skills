@@ -7,7 +7,7 @@
         "description": "Ask about the app's data. Changes only happen when you accept them.",
         "conversations": "Conversations",
         "new": "New conversation",
-        "hint": "Ask about the app's data. The assistant can look up data, draw charts and propose changes, which show up as cards for you to accept or reject.",
+        "hint": "Ask about the app's data. The assistant can look up data, draw charts and propose changes, which show up in the proposals panel for you to accept or reject.",
         "placeholder": "Type a message…",
         "send": "Send",
         "stop": "Stop",
@@ -31,7 +31,9 @@
                 "done": "Done",
                 "rejected": "Rejected",
                 "failed": "Failed"
-            }
+            },
+            "revised": "Updated by the assistant (version {n})",
+            "changed": "This proposal changed in the meantime and nothing was saved. Check the new values and accept again."
         },
         "settings": {
             "title": "Assistant",
@@ -64,11 +66,30 @@
         "tools": {
             "list_notes": "Looked up the notes",
             "chart_notes_by_month": "Drew a chart of the notes",
-            "propose_note": "Prepared a note proposal"
+            "propose_note": "Prepared a note proposal",
+            "revise_proposal": "Corrected the proposal"
         },
         "chart": {
             "empty": "No data to show.",
             "total": "Total"
+        },
+        "proposals": {
+            "title": "Proposals",
+            "open": "Open the proposals panel",
+            "close": "Close the proposals panel",
+            "acceptAll": "Accept all",
+            "allDone": "Changes made: {n}.",
+            "stopped": "{done} of {total} done. Stopped at #{number}.",
+            "empty": "When the assistant proposes a change, it shows up here for you to accept or reject.",
+            "proposedLine": "Proposed #{number}",
+            "revisedLine": "Updated #{number}"
+        },
+        "cards": {
+            "note": {
+                "title": "Create note",
+                "name": "Title",
+                "body": "Text"
+            }
         }
     },
     "settings": {
@@ -89,7 +110,8 @@
             "refused": "The model declined to answer this request.",
             "cut_off": "The model's answer was cut off. Try again.",
             "not_configured": "The assistant's provider is not set up (missing or invalid key).",
-            "busy": "The assistant's provider is busy. Try again shortly."
+            "busy": "The assistant's provider is busy. Try again shortly.",
+            "proposal_changed": "This proposal changed in the meantime."
         }
     }
 }

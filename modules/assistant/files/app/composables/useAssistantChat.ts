@@ -1,5 +1,5 @@
 import type { AssistantMessageView, AssistantProposal, AssistantSegment, AssistantStreamEvent } from "#shared/utils/assistant"
-import { applyEvent } from "#shared/utils/assistant"
+import { applyEvent, errorWithCode } from "#shared/utils/assistant"
 
 /** One bubble in the page: a user message, or an assistant reply made of segments. */
 export interface ChatEntry {
@@ -40,18 +40,19 @@ async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<Ass
 
 /**
  * One assistant conversation: send messages (streamed as reasoning, text, tool steps,
- * proposal cards and charts), and accept or reject the cards. Accepting = claim -> the
- * normal REST call -> settle.
+ * proposal cards and charts), and accept or reject the cards. Accepting = claim (of the
+ * version on screen) -> the normal REST call -> settle.
  */
 export function useAssistantChat(options: { onTitle?: (id: number, title: string) => void } = {}) {
     const api = useApi()
     const errorMessage = useErrorMessage()
-    const { t } = useI18n()
 
     const conversationId = ref<number | null>(null)
     const entries = ref<ChatEntry[]>([])
     const proposals = ref<Record<number, AssistantProposal>>({})
     const streaming = ref(false)
+    /** The card whose acceptance was refused because the assistant had revised it. */
+    const changedId = ref<number | null>(null)
     const error = ref("")
     let controller: AbortController | null = null
 
@@ -60,6 +61,7 @@ export function useAssistantChat(options: { onTitle?: (id: number, title: string
         conversationId.value = null
         entries.value = []
         proposals.value = {}
+        changedId.value = null
         error.value = ""
     }
 
@@ -73,7 +75,16 @@ export function useAssistantChat(options: { onTitle?: (id: number, title: string
             content: message.content,
             segments: message.segments ?? (message.role === "assistant" ? [{ type: "text", text: message.content }] : []),
         }))
-        proposals.value = Object.fromEntries(view.proposals.map(proposal => [proposal.id, proposal]))
+        proposals.value = byId(view.proposals)
+    }
+
+    const byId = (list: AssistantProposal[]) => Object.fromEntries(list.map(proposal => [proposal.id, proposal]))
+
+    async function refreshProposals() {
+        const id = conversationId.value
+        if (!id) return
+        const view = await api<ConversationView>(`/api/assistant/conversations/${id}`)
+        if (conversationId.value === id) proposals.value = byId(view.proposals)
     }
 
     async function send(text: string) {
@@ -93,13 +104,13 @@ export function useAssistantChat(options: { onTitle?: (id: number, title: string
             })
             if (!response.ok || !response.body) {
                 const body = await response.json().catch(() => null)
-                throw { data: body?.data, statusCode: response.status }
+                throw { data: body, statusCode: response.status }
             }
             for await (const event of readEvents(response.body)) {
                 if (event.type === "conversation") conversationId.value = event.id
-                else if (event.type === "proposal") proposals.value[event.proposal.id] = event.proposal
+                else if (event.type === "proposal" || event.type === "proposal_revised") proposals.value[event.proposal.id] = event.proposal
                 else if (event.type === "title") options.onTitle?.(event.id, event.title)
-                else if (event.type === "error") error.value = errorMessage({ data: { code: event.code } })
+                else if (event.type === "error") error.value = errorMessage(errorWithCode(event.code))
                 applyEvent(reply.segments, event, Date.now() - reply.sentAt!)
                 if (event.type === "text") reply.content += event.text
             }
@@ -119,13 +130,24 @@ export function useAssistantChat(options: { onTitle?: (id: number, title: string
         controller?.abort()
     }
 
-    function update(proposal: AssistantProposal, state: AssistantProposal["state"]) {
-        proposals.value[proposal.id] = { ...proposal, state }
+    function update(proposal: AssistantProposal, state: AssistantProposal["state"], error: string | null = null) {
+        proposals.value[proposal.id] = { ...proposal, state, error }
     }
 
-    async function accept(proposal: AssistantProposal) {
-        const claimed = await api<AssistantProposal>(`/api/assistant/proposals/${proposal.id}/claim`, { method: "POST" })
-        update(proposal, "claimed")
+    /** Runs a card. "changed": nothing was done, the card now shows the assistant's newer version. */
+    async function accept(proposal: AssistantProposal): Promise<"done" | "failed" | "changed"> {
+        changedId.value = null
+        let claimed: AssistantProposal
+        try {
+            claimed = await api<AssistantProposal>(`/api/assistant/proposals/${proposal.id}/claim`, { method: "POST", body: { version: proposal.version } })
+        }
+        catch (caught) {
+            await refreshProposals().catch(() => {})
+            if (extractApiError(caught).code !== "assistant.proposal_changed") throw caught
+            changedId.value = proposal.id
+            return "changed"
+        }
+        update(claimed, "claimed")
         let result: { ok: boolean, resultId?: number | string, error?: string }
         try {
             const response = await api<{ id?: number | string } | null>(claimed.request.url, {
@@ -137,15 +159,32 @@ export function useAssistantChat(options: { onTitle?: (id: number, title: string
         catch (caught) {
             result = { ok: false, error: extractApiError(caught).code }
         }
-        const settled = await api<{ state: AssistantProposal["state"] }>(`/api/assistant/proposals/${proposal.id}/settle`, { method: "POST", body: result })
-        update(proposal, settled.state)
-        return settled.state === "done" ? t("assistant.proposal.done") : t("assistant.proposal.failed")
+        const settled = await api<{ state: "done" | "failed" }>(`/api/assistant/proposals/${proposal.id}/settle`, { method: "POST", body: result })
+        update(claimed, settled.state, result.error ?? null)
+        return settled.state
+    }
+
+    /** Accepts the cards waiting right now, in the order they were made; stops at the first that is not done. */
+    async function acceptAll() {
+        const waiting = Object.values(proposals.value).filter(proposal => proposal.state === "pending").sort((a, b) => a.number - b.number)
+        let done = 0
+        for (const proposal of waiting) {
+            if (await accept(proposal) !== "done") return { done, total: waiting.length, stoppedAt: proposal }
+            done++
+        }
+        return { done, total: waiting.length, stoppedAt: null }
     }
 
     async function reject(proposal: AssistantProposal) {
-        await api(`/api/assistant/proposals/${proposal.id}/reject`, { method: "POST" })
-        update(proposal, "rejected")
+        try {
+            await api(`/api/assistant/proposals/${proposal.id}/reject`, { method: "POST" })
+        }
+        catch (caught) {
+            await refreshProposals().catch(() => {})
+            throw caught
+        }
+        update(proposals.value[proposal.id] ?? proposal, "rejected")
     }
 
-    return { conversationId, entries, proposals, streaming, error, reset, load, send, stop, accept, reject }
+    return { conversationId, entries, proposals, changedId, streaming, error, reset, load, send, stop, accept, acceptAll, reject }
 }

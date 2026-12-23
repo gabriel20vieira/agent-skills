@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest"
 import type { AssistantSegment } from "#shared/utils/assistant"
-import { applyEvent, groupSegments, normalizeChart, THINKING_MAX_CHARS } from "#shared/utils/assistant"
+import { applyEvent, groupSegments, normalizeChart, reviseFields, THINKING_MAX_CHARS, wordDiff } from "#shared/utils/assistant"
 
-const proposal = { id: 7, tool: "propose_note", summary: "New note", state: "pending" as const, request: { method: "POST" as const, url: "/api/notes" } }
+const proposal = {
+    id: 7,
+    number: 1,
+    tool: "propose_note",
+    title: null,
+    summary: "New note",
+    fields: [],
+    state: "pending" as const,
+    request: { method: "POST" as const, url: "/api/notes" },
+    version: 1,
+    previousSummary: null,
+    error: null,
+}
 
 describe("applyEvent", () => {
     it("merges consecutive deltas and records reasoning times", () => {
@@ -65,5 +77,42 @@ describe("normalizeChart", () => {
             unit: "€",
         })
         expect(chart).toEqual({ type: "column", title: "Notes", categories: ["Jan", "Feb", "Mar"], series: [{ name: "Notes", data: [1, 0, 0] }], unit: "€" })
+    })
+})
+
+describe("revised proposals", () => {
+    it("records a revision as a line pointing at the card", () => {
+        const segments: AssistantSegment[] = []
+        applyEvent(segments, { type: "proposal_revised", proposal: { ...proposal, version: 2, previousSummary: "Old" } }, 0)
+        expect(segments).toEqual([{ type: "proposal", id: 7, revised: true }])
+    })
+
+    it("keeps the previous value only in the fields that changed", () => {
+        const first = reviseFields(
+            [{ label: "Name", value: "Candle" }, { label: "Price", value: "14", current: "10" }, { label: "Note", value: "Gift" }],
+            [{ label: "Name", value: "Candle" }, { label: "Price", value: "12", current: "10" }, { label: "Stock", value: "3" }],
+        )
+        expect(first).toEqual([
+            { label: "Name", value: "Candle" },
+            { label: "Price", value: "12", current: "10", previous: "14" },
+            { label: "Stock", value: "3", previous: "—" },
+            { label: "Note", value: "—", previous: "Gift" },
+        ])
+        // A second revision compares with the last one, and forgets the field that was dropped.
+        expect(reviseFields(first, [{ label: "Name", value: "Candle" }, { label: "Price", value: "12", current: "10" }, { label: "Stock", value: "3" }])).toEqual([
+            { label: "Name", value: "Candle" },
+            { label: "Price", value: "12", current: "10" },
+            { label: "Stock", value: "3" },
+        ])
+    })
+
+    it("marks the words a revision removed and added in a summary", () => {
+        expect(wordDiff("Sell 1 vase at 18 € online", "Sell 1 vase at 20 € online")).toEqual([
+            { text: "Sell 1 vase at ", change: "same" },
+            { text: "18 ", change: "removed" },
+            { text: "20 ", change: "added" },
+            { text: "€ online", change: "same" },
+        ])
+        expect(wordDiff("same", "same")).toEqual([{ text: "same", change: "same" }])
     })
 })

@@ -67,6 +67,9 @@ components named like the project's (`AppTable`) point the `ui` brief at the pro
   tunes it and "Guardar como tema" saves it. Only the frame takes the theme. A specimen page
   (`new <slug> --themes "*"`) shows a look on a full sample screen; `theme export` hands it to
   the app.
+- **Assistants that propose changes.** A chat whose suggestions the user accepts starts from an
+  agreed design (`references/assistant.md`): the proposals are in a side panel that opens and
+  closes, never cards inside the messages, and the assistant corrects a waiting one in place.
 - **Small changes, inline.** One button, badge, empty state or label with 2 to 4 alternatives
   needs no page: Claude draws them side by side in the chat, in your project's tokens, and asks
   one clickable question. Nothing is written under `docs/mocks/`.
